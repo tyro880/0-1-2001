@@ -22,6 +22,7 @@ class Game {
         this.radarCells = [];
         this.lampTimeout = null;
         this.radarTimeout = null;
+        this.trapShuffleInterval = null;
         this.inventory = {
             gold: 0,
             iron: 0,
@@ -124,6 +125,10 @@ class Game {
         
         this.clearTimeouts();
         
+        if (config.movingTraps) {
+            this.startTrapShuffle();
+        }
+        
         if (this.$levelIcon) {
             this.$levelIcon.textContent = config.icon;
         }
@@ -144,6 +149,10 @@ class Game {
         if (this.radarTimeout) {
             clearTimeout(this.radarTimeout);
             this.radarTimeout = null;
+        }
+        if (this.trapShuffleInterval) {
+            clearInterval(this.trapShuffleInterval);
+            this.trapShuffleInterval = null;
         }
         if (this.lampCells.length > 0) {
             this.board.restoreLampCells(this.lampCells);
@@ -181,8 +190,136 @@ class Game {
             this.handleCellContent(result.cell);
         }
         
+        if (result.isExit) {
+            this.handleExit();
+            return true;
+        }
+        
         this.render();
         return true;
+    }
+
+    handleExit() {
+        const config = DIFFICULTIES[this.difficulty];
+        const nextLevel = this.getNextDifficulty(this.difficulty);
+        
+        if (nextLevel) {
+            const nextConfig = DIFFICULTIES[nextLevel];
+            this.showExitPopup(nextLevel, nextConfig.name, nextConfig.icon);
+        } else {
+            this.showVictoryPopup();
+        }
+    }
+
+    getNextDifficulty(current) {
+        switch (current) {
+            case 'easy': return 'medium';
+            case 'medium': return 'hard';
+            case 'hard': return null;
+            default: return null;
+        }
+    }
+
+    showExitPopup(nextLevel, nextName, nextIcon) {
+        const modal = document.getElementById('exit-modal');
+        const exitTitle = document.getElementById('exit-modal-title');
+        const exitText = document.getElementById('exit-modal-text');
+        const exitBtn = document.getElementById('btn-exit-next');
+        const cancelBtn = document.getElementById('btn-exit-cancel');
+        
+        if (exitTitle) {
+            exitTitle.textContent = '🚪 发现出口！';
+        }
+        if (exitText) {
+            exitText.textContent = '进入下一层：' + nextIcon + ' ' + nextName + '？';
+        }
+        
+        if (modal) modal.classList.add('active');
+        this.eventModalShowing = true;
+        
+        const self = this;
+        
+        const handleNext = function() {
+            if (modal) modal.classList.remove('active');
+            self.eventModalShowing = false;
+            if (exitBtn) exitBtn.removeEventListener('click', handleNext);
+            if (cancelBtn) cancelBtn.removeEventListener('click', handleCancel);
+            self.enterNextLevel(nextLevel);
+        };
+        
+        const handleCancel = function() {
+            if (modal) modal.classList.remove('active');
+            self.eventModalShowing = false;
+            if (exitBtn) exitBtn.removeEventListener('click', handleNext);
+            if (cancelBtn) cancelBtn.removeEventListener('click', handleCancel);
+            self.render();
+        };
+        
+        if (exitBtn) exitBtn.addEventListener('click', handleNext);
+        if (cancelBtn) cancelBtn.addEventListener('click', handleCancel);
+    }
+
+    showVictoryPopup() {
+        const modal = document.getElementById('victory-modal');
+        const finalScore = document.getElementById('victory-score');
+        const finalTime = document.getElementById('victory-time');
+        const playAgainBtn = document.getElementById('btn-victory-again');
+        
+        if (finalScore) finalScore.textContent = this.score;
+        if (finalTime) finalTime.textContent = this.timer.getTime() + ' 秒';
+        
+        if (modal) modal.classList.add('active');
+        this.eventModalShowing = true;
+        this.timer.pause();
+        
+        const self = this;
+        const handlePlayAgain = function() {
+            if (modal) modal.classList.remove('active');
+            self.eventModalShowing = false;
+            if (playAgainBtn) playAgainBtn.removeEventListener('click', handlePlayAgain);
+            self.newGame('easy');
+        };
+        
+        if (playAgainBtn) playAgainBtn.addEventListener('click', handlePlayAgain);
+    }
+
+    enterNextLevel(nextLevel) {
+        const config = DIFFICULTIES[nextLevel];
+        
+        this.difficulty = nextLevel;
+        this.state = GAME_STATES.PLAYING;
+        this.board.init(this.difficulty);
+        
+        if (config.movingTraps) {
+            this.startTrapShuffle();
+        }
+        
+        if (this.$levelIcon) {
+            this.$levelIcon.textContent = config.icon;
+        }
+        if (this.$levelName) {
+            this.$levelName.textContent = config.name;
+        }
+        
+        this.updateAllDisplays();
+        this.render();
+        this.setEventText('欢迎来到 ' + config.icon + ' ' + config.name + '！');
+    }
+
+    startTrapShuffle() {
+        const self = this;
+        
+        if (this.trapShuffleInterval) {
+            clearInterval(this.trapShuffleInterval);
+        }
+        
+        this.trapShuffleInterval = setInterval(function() {
+            if (self.state === GAME_STATES.PLAYING && !self.eventModalShowing) {
+                self.board.shuffleTraps();
+                self.render();
+                self.setEventText('⚠️ 陷阱正在移动...');
+            }
+        }, 15000);
     }
 
     moveToCell(row, col) {
@@ -521,7 +658,13 @@ class Game {
                 
                 const isMinerHere = (r === this.board.minerRow && c === this.board.minerCol);
                 
-                if (cell.state === CELL_STATE.REVEALED || cell.state === CELL_STATE.LAMP_REVEALED) {
+                if (cell.type === CELL_TYPE.WALL) {
+                    $cell.classList.add('wall');
+                    $cell.textContent = '🧱';
+                } else if (cell.type === CELL_TYPE.EXIT) {
+                    $cell.classList.add('exit');
+                    $cell.textContent = '🚪';
+                } else if (cell.state === CELL_STATE.REVEALED || cell.state === CELL_STATE.LAMP_REVEALED) {
                     $cell.classList.add('revealed');
                     
                     if (cell.type === CELL_TYPE.GOLD) {

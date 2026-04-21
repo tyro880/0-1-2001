@@ -2,7 +2,9 @@ const CELL_TYPE = {
     GOLD: 'gold',
     IRON: 'iron',
     TRAP: 'trap',
-    EMPTY: 'empty'
+    EMPTY: 'empty',
+    WALL: 'wall',
+    EXIT: 'exit'
 };
 
 const CELL_STATE = {
@@ -20,7 +22,10 @@ const DIFFICULTIES = {
         icon: '🌿',
         goldCount: 10,
         ironCount: 15,
-        trapCount: 6
+        trapCount: 6,
+        wallRatio: 0.20,
+        movingTraps: false,
+        level: 1
     },
     medium: {
         rows: 12,
@@ -29,7 +34,10 @@ const DIFFICULTIES = {
         icon: '🔥',
         goldCount: 18,
         ironCount: 28,
-        trapCount: 15
+        trapCount: 15,
+        wallRatio: 0.30,
+        movingTraps: false,
+        level: 2
     },
     hard: {
         rows: 16,
@@ -38,7 +46,10 @@ const DIFFICULTIES = {
         icon: '💀',
         goldCount: 30,
         ironCount: 45,
-        trapCount: 35
+        trapCount: 35,
+        wallRatio: 0.25,
+        movingTraps: true,
+        level: 3
     }
 };
 
@@ -72,12 +83,87 @@ class Board {
             this.grid.push(row);
         }
 
+        this.placeWalls(config.wallRatio);
         this.placeItems(config.goldCount, CELL_TYPE.GOLD);
         this.placeItems(config.ironCount, CELL_TYPE.IRON);
         this.placeItems(config.trapCount, CELL_TYPE.TRAP);
+        this.placeExit();
 
         this.grid[0][0].type = CELL_TYPE.EMPTY;
         this.grid[0][0].state = CELL_STATE.REVEALED;
+    }
+
+    placeWalls(ratio) {
+        const totalCells = this.rows * this.cols;
+        const wallCount = Math.floor(totalCells * ratio);
+        let placed = 0;
+        let attempts = 0;
+        
+        while (placed < wallCount && attempts < 10000) {
+            const r = Math.floor(Math.random() * this.rows);
+            const c = Math.floor(Math.random() * this.cols);
+            
+            if (this.isValidWallPosition(r, c)) {
+                this.grid[r][c].type = CELL_TYPE.WALL;
+                this.grid[r][c].state = CELL_STATE.REVEALED;
+                placed++;
+            }
+            attempts++;
+        }
+    }
+
+    isValidWallPosition(r, c) {
+        if (r === 0 && c === 0) return false;
+        if (this.grid[r][c].type !== CELL_TYPE.EMPTY) return false;
+        
+        if (r === 0 && c === 1) return false;
+        if (r === 1 && c === 0) return false;
+        
+        return true;
+    }
+
+    placeExit() {
+        let placed = false;
+        let attempts = 0;
+        const maxAttempts = 10000;
+        
+        while (!placed && attempts < maxAttempts) {
+            const r = Math.floor(Math.random() * this.rows);
+            const c = Math.floor(Math.random() * this.cols);
+            
+            if (this.isValidExitPosition(r, c)) {
+                this.grid[r][c].type = CELL_TYPE.EXIT;
+                this.grid[r][c].state = CELL_STATE.REVEALED;
+                placed = true;
+            }
+            attempts++;
+        }
+        
+        if (!placed) {
+            const corners = [
+                [this.rows - 1, this.cols - 1],
+                [this.rows - 1, 0],
+                [0, this.cols - 1]
+            ];
+            for (const [r, c] of corners) {
+                if (this.grid[r][c].type === CELL_TYPE.EMPTY || this.grid[r][c].type === CELL_TYPE.WALL) {
+                    this.grid[r][c].type = CELL_TYPE.EXIT;
+                    this.grid[r][c].state = CELL_STATE.REVEALED;
+                    break;
+                }
+            }
+        }
+    }
+
+    isValidExitPosition(r, c) {
+        if (r === 0 && c === 0) return false;
+        if (this.grid[r][c].type === CELL_TYPE.WALL) return false;
+        if (this.grid[r][c].type === CELL_TYPE.EXIT) return false;
+        
+        const distanceFromStart = Math.abs(r) + Math.abs(c);
+        if (distanceFromStart < 3) return false;
+        
+        return true;
     }
 
     placeItems(count, type) {
@@ -112,6 +198,12 @@ class Board {
             return { success: false, message: '只能移动到相邻格子' };
         }
 
+        const targetCell = this.grid[row][col];
+        
+        if (targetCell.type === CELL_TYPE.WALL) {
+            return { success: false, message: '前方是墙壁，无法通过！' };
+        }
+
         const oldCell = this.grid[this.minerRow][this.minerCol];
         this.minerRow = row;
         this.minerCol = col;
@@ -123,11 +215,14 @@ class Board {
             cell.state = CELL_STATE.REVEALED;
         }
 
+        const isExit = cell.type === CELL_TYPE.EXIT;
+
         return {
             success: true,
             cell: cell,
             wasHidden: wasHidden,
-            from: { row: oldCell.row, col: oldCell.col }
+            from: { row: oldCell.row, col: oldCell.col },
+            isExit: isExit
         };
     }
 
@@ -200,5 +295,72 @@ class Board {
             }
         }
         return count;
+    }
+
+    shuffleTraps() {
+        const traps = this.getAllTraps();
+        const availablePositions = [];
+        
+        for (let r = 0; r < this.rows; r++) {
+            for (let c = 0; c < this.cols; c++) {
+                const cell = this.grid[r][c];
+                if (cell.type === CELL_TYPE.EMPTY && 
+                    cell.state === CELL_STATE.HIDDEN &&
+                    !(r === this.minerRow && c === this.minerCol)) {
+                    availablePositions.push({ r, c });
+                }
+            }
+        }
+        
+        if (availablePositions.length < traps.length) {
+            return;
+        }
+        
+        traps.forEach(trap => {
+            if (trap.state === CELL_STATE.HIDDEN) {
+                trap.type = CELL_TYPE.EMPTY;
+            }
+        });
+        
+        const shuffled = availablePositions.slice();
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        
+        let trapIndex = 0;
+        for (let r = 0; r < this.rows && trapIndex < traps.length; r++) {
+            for (let c = 0; c < this.cols && trapIndex < traps.length; c++) {
+                const cell = this.grid[r][c];
+                if (cell.type === CELL_TYPE.EMPTY && 
+                    cell.state === CELL_STATE.HIDDEN &&
+                    !(r === this.minerRow && c === this.minerCol)) {
+                    if (shuffled.length > 0) {
+                        const pos = shuffled.pop();
+                        this.grid[pos.r][pos.c].type = CELL_TYPE.TRAP;
+                        trapIndex++;
+                    }
+                }
+            }
+        }
+    }
+
+    getMinerAdjacentTraps() {
+        const adjacentTraps = [];
+        const directions = [
+            [-1, 0], [1, 0], [0, -1], [0, 1]
+        ];
+        
+        for (const [dr, dc] of directions) {
+            const r = this.minerRow + dr;
+            const c = this.minerCol + dc;
+            if (r >= 0 && r < this.rows && c >= 0 && c < this.cols) {
+                if (this.grid[r][c].type === CELL_TYPE.TRAP) {
+                    adjacentTraps.push({ r, c });
+                }
+            }
+        }
+        
+        return adjacentTraps;
     }
 }

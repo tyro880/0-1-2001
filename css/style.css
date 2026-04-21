@@ -599,6 +599,24 @@ body {
     background: linear-gradient(135deg, #6b1010, #4a0a0a);
 }
 
+.cell.wall {
+    background: linear-gradient(135deg, #5c4033, #3d2817);
+    border: 2px solid #8b7355 !important;
+    cursor: not-allowed;
+    animation: none !important;
+}
+
+.cell.exit {
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    border: 2px solid #22c55e !important;
+    animation: exitPulse 1s ease-in-out infinite;
+}
+
+@keyframes exitPulse {
+    0%, 100% { box-shadow: 0 0 10px rgba(34, 197, 94, 0.6); }
+    50% { box-shadow: 0 0 25px rgba(34, 197, 94, 1); }
+}
+
 .cell.empty {
     background: var(--cell-revealed);
 }

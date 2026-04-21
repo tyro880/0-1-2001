@@ -285,6 +285,39 @@
                 </div>
             </div>
         </div>
+
+        <!-- 出口弹窗 -->
+        <div id="exit-modal" class="modal">
+            <div class="modal-content exit-content">
+                <h2 id="exit-modal-title">🚪 发现出口！</h2>
+                <p id="exit-modal-text">进入下一层矿洞？</p>
+                <div class="modal-buttons">
+                    <button id="btn-exit-next" class="modal-btn primary">进入下一层</button>
+                    <button id="btn-exit-cancel" class="modal-btn">继续探索</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 胜利弹窗 -->
+        <div id="victory-modal" class="modal">
+            <div class="modal-content victory-content">
+                <h2>🎉 恭喜通关！</h2>
+                <p>你成功探索了所有矿洞！</p>
+                <div class="final-score">
+                    <div class="score-label">总得分</div>
+                    <div class="score-value" id="victory-score">0</div>
+                </div>
+                <div class="gameover-stats">
+                    <div class="stat-row">
+                        <span>总用时：</span>
+                        <span id="victory-time">0 秒</span>
+                    </div>
+                </div>
+                <div class="modal-buttons">
+                    <button id="btn-victory-again" class="modal-btn primary">再玩一次</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script src="js/timer.js"></script>
