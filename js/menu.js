@@ -4,9 +4,6 @@
  */
 
 class MenuManager {
-    /**
-     * 构造函数
-     */
     constructor() {
         this.currentDifficulty = 'easy';
         this.currentTheme = 'classic';
@@ -16,9 +13,6 @@ class MenuManager {
         this.initialize();
     }
 
-    /**
-     * 初始化菜单管理器
-     */
     initialize() {
         this.loadSettings();
         this.applyTheme(this.currentTheme);
@@ -27,11 +21,7 @@ class MenuManager {
         this.showScreen('main-menu');
     }
 
-    /**
-     * 绑定事件监听器
-     */
     bindEvents() {
-        // 主菜单按钮
         const btnStart = document.getElementById('btn-start');
         if (btnStart) btnStart.addEventListener('click', () => this.startGame());
 
@@ -47,7 +37,6 @@ class MenuManager {
         const btnHelp = document.getElementById('btn-help');
         if (btnHelp) btnHelp.addEventListener('click', () => this.showScreen('help-screen'));
 
-        // 难度选择按钮
         document.querySelectorAll('.difficulty-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 const difficulty = btn.dataset.difficulty;
@@ -61,7 +50,6 @@ class MenuManager {
         const btnBackFromDiff = document.getElementById('btn-back-from-diff');
         if (btnBackFromDiff) btnBackFromDiff.addEventListener('click', () => this.showScreen('main-menu'));
 
-        // 排行榜标签
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 const difficulty = btn.dataset.difficulty;
@@ -74,7 +62,6 @@ class MenuManager {
         const btnBackFromLeader = document.getElementById('btn-back-from-leader');
         if (btnBackFromLeader) btnBackFromLeader.addEventListener('click', () => this.showScreen('main-menu'));
 
-        // 设置按钮
         const soundCheckbox = document.getElementById('sound-checkbox');
         if (soundCheckbox) {
             soundCheckbox.checked = this.soundEnabled;
@@ -95,11 +82,9 @@ class MenuManager {
         const btnBackFromSettings = document.getElementById('btn-back-from-settings');
         if (btnBackFromSettings) btnBackFromSettings.addEventListener('click', () => this.showScreen('main-menu'));
 
-        // 帮助返回
         const btnBackFromHelp = document.getElementById('btn-back-from-help');
         if (btnBackFromHelp) btnBackFromHelp.addEventListener('click', () => this.showScreen('main-menu'));
 
-        // 游戏界面按钮
         const btnBackToMenu = document.getElementById('btn-back-to-menu');
         if (btnBackToMenu) btnBackToMenu.addEventListener('click', () => this.returnToMenu());
 
@@ -109,18 +94,16 @@ class MenuManager {
         const faceBtn = document.getElementById('face-btn');
         if (faceBtn) faceBtn.addEventListener('click', () => this.newGame());
 
-        // 胜利弹窗按钮
         const btnSaveScore = document.getElementById('btn-save-score');
         if (btnSaveScore) btnSaveScore.addEventListener('click', () => this.saveScore());
 
         const btnSkipSave = document.getElementById('btn-skip-save');
         if (btnSkipSave) btnSkipSave.addEventListener('click', () => this.hideVictoryModal());
+
+        const btnEventOk = document.getElementById('btn-event-ok');
+        if (btnEventOk) btnEventOk.addEventListener('click', () => this.hideEventModal());
     }
 
-    /**
-     * 显示指定界面
-     * @param {string} screenId - 界面元素ID
-     */
     showScreen(screenId) {
         document.querySelectorAll('.screen').forEach(screen => {
             screen.classList.remove('active');
@@ -132,30 +115,20 @@ class MenuManager {
         }
     }
 
-    /**
-     * 设置难度
-     * @param {string} difficulty - 难度级别
-     */
     setDifficulty(difficulty) {
         this.currentDifficulty = difficulty;
         this.updateDifficultyDisplay();
         this.saveSettings();
     }
 
-    /**
-     * 更新难度显示
-     */
     updateDifficultyDisplay() {
         const display = document.getElementById('difficulty-display');
         if (display) {
             const difficulties = window.Minesweeper.DIFFICULTIES;
-            display.textContent = difficulties[this.currentDifficulty]?.name || '初级';
+            display.textContent = difficulties[this.currentDifficulty]?.name || '浅层矿洞';
         }
     }
 
-    /**
-     * 开始游戏
-     */
     startGame() {
         this.showScreen('game-screen');
         
@@ -169,9 +142,6 @@ class MenuManager {
         );
     }
 
-    /**
-     * 新游戏
-     */
     newGame() {
         if (this.gameController) {
             this.gameController.stopGame();
@@ -183,30 +153,21 @@ class MenuManager {
         );
     }
 
-    /**
-     * 返回主菜单
-     */
     returnToMenu() {
         if (this.gameController) {
             this.gameController.stopGame();
             this.gameController = null;
         }
         this.hideVictoryModal();
+        this.hideEventModal();
         this.showScreen('main-menu');
     }
 
-    /**
-     * 显示排行榜
-     */
     showLeaderboard() {
         this.showScreen('leaderboard-screen');
         this.switchLeaderboardTab(this.currentDifficulty);
     }
 
-    /**
-     * 切换排行榜标签
-     * @param {string} difficulty - 难度级别
-     */
     switchLeaderboardTab(difficulty) {
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.difficulty === difficulty);
@@ -216,10 +177,6 @@ class MenuManager {
         this.renderLeaderboard(leaderboard);
     }
 
-    /**
-     * 渲染排行榜
-     * @param {Array} leaderboard - 排行榜数据
-     */
     renderLeaderboard(leaderboard) {
         const tbody = document.getElementById('leaderboard-body');
         const noRecords = document.getElementById('no-records');
@@ -248,11 +205,6 @@ class MenuManager {
         }
     }
 
-    /**
-     * 获取排行榜数据
-     * @param {string} difficulty - 难度级别
-     * @returns {Array} 排行榜数据
-     */
     getLeaderboard(difficulty) {
         try {
             const key = `minesweeper_leaderboard_${difficulty}`;
@@ -264,16 +216,10 @@ class MenuManager {
         }
     }
 
-    /**
-     * 添加成绩到排行榜
-     * @param {string} difficulty - 难度级别
-     * @param {string} name - 玩家姓名
-     * @param {number} time - 用时（秒）
-     */
     addToLeaderboard(difficulty, name, time) {
         try {
             const leaderboard = this.getLeaderboard(difficulty);
-            const playerName = name.trim() || '匿名玩家';
+            const playerName = name.trim() || '匿名探险者';
 
             leaderboard.push({
                 name: playerName,
@@ -291,9 +237,6 @@ class MenuManager {
         }
     }
 
-    /**
-     * 保存成绩
-     */
     saveScore() {
         const playerNameInput = document.getElementById('player-name');
         const playerName = playerNameInput ? playerNameInput.value : '';
@@ -306,10 +249,6 @@ class MenuManager {
         this.hideVictoryModal();
     }
 
-    /**
-     * 显示胜利弹窗
-     * @param {number} time - 用时（秒）
-     */
     showVictoryModal(time) {
         const modal = document.getElementById('victory-modal');
         const finalTime = document.getElementById('final-time');
@@ -320,18 +259,16 @@ class MenuManager {
         if (modal) modal.classList.add('active');
     }
 
-    /**
-     * 隐藏胜利弹窗
-     */
     hideVictoryModal() {
         const modal = document.getElementById('victory-modal');
         if (modal) modal.classList.remove('active');
     }
 
-    /**
-     * 设置主题
-     * @param {string} theme - 主题名称
-     */
+    hideEventModal() {
+        const modal = document.getElementById('event-modal');
+        if (modal) modal.classList.remove('active');
+    }
+
     setTheme(theme) {
         this.currentTheme = theme;
         this.applyTheme(theme);
@@ -343,10 +280,6 @@ class MenuManager {
         this.saveSettings();
     }
 
-    /**
-     * 应用主题
-     * @param {string} theme - 主题名称
-     */
     applyTheme(theme) {
         document.documentElement.setAttribute('data-theme', theme);
         
@@ -355,19 +288,11 @@ class MenuManager {
         });
     }
 
-    /**
-     * 设置音效开关
-     * @param {boolean} enabled - 是否开启
-     */
     setSoundEnabled(enabled) {
         this.soundEnabled = enabled;
         this.saveSettings();
     }
 
-    /**
-     * 播放音效
-     * @param {string} soundType - 音效类型
-     */
     playSound(soundType) {
         if (!this.soundEnabled) return;
 
@@ -436,9 +361,6 @@ class MenuManager {
         }
     }
 
-    /**
-     * 保存设置到 localStorage
-     */
     saveSettings() {
         try {
             const settings = {
@@ -452,9 +374,6 @@ class MenuManager {
         }
     }
 
-    /**
-     * 从 localStorage 加载设置
-     */
     loadSettings() {
         try {
             const data = localStorage.getItem('minesweeper_settings');
@@ -469,11 +388,6 @@ class MenuManager {
         }
     }
 
-    /**
-     * 转义 HTML 特殊字符
-     * @param {string} text - 原始文本
-     * @returns {string} 转义后的文本
-     */
     escapeHtml(text) {
         const div = document.createElement('div');
         div.textContent = text;
@@ -481,11 +395,9 @@ class MenuManager {
     }
 }
 
-// 初始化菜单管理器
 document.addEventListener('DOMContentLoaded', () => {
     window.Minesweeper = window.Minesweeper || {};
     window.Minesweeper.MenuManager = MenuManager;
     
-    // 创建全局菜单管理器实例
     window.minesweeperMenu = new MenuManager();
 });

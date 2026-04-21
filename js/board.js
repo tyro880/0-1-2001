@@ -3,38 +3,37 @@
  * 负责游戏棋盘的创建、数据管理和核心操作
  */
 
-// 定义格子状态枚举
 const CELL_STATE = {
-    COVERED: 'covered',      // 未揭开
-    UNCOVERED: 'uncovered',   // 已揭开
-    FLAGGED: 'flagged',       // 已标记地雷
-    QUESTION: 'question'      // 问号标记
+    COVERED: 'covered',
+    UNCOVERED: 'uncovered',
+    FLAGGED: 'flagged',
+    QUESTION: 'question',
+    BLOCKED: 'blocked'
 };
 
-// 难度配置
+const CELL_TYPE = {
+    NORMAL: 'normal',
+    MINE: 'mine',
+    LAVA: 'lava'
+};
+
 const DIFFICULTIES = {
-    easy: { rows: 9, cols: 9, mines: 10, name: '初级' },
-    medium: { rows: 16, cols: 16, mines: 40, name: '中级' },
-    hard: { rows: 16, cols: 30, mines: 99, name: '高级' }
+    easy: { rows: 9, cols: 9, mines: 10, name: '浅层矿洞', lavaCount: 0, moveMines: false },
+    medium: { rows: 16, cols: 16, mines: 40, name: '中层矿洞', lavaCount: 8, moveMines: false },
+    hard: { rows: 16, cols: 30, mines: 99, name: '深层矿洞', lavaCount: 15, moveMines: true }
 };
 
 class Board {
-    /**
-     * 构造函数
-     * @param {string} difficulty - 难度级别 ('easy', 'medium', 'hard')
-     */
     constructor(difficulty = 'easy') {
         this.setDifficulty(difficulty);
         this.grid = [];
         this.isFirstClick = true;
         this.minesPlaced = false;
         this.flagCount = 0;
+        this.lavaPositions = [];
+        this.moveInterval = null;
     }
 
-    /**
-     * 设置难度
-     * @param {string} difficulty - 难度级别
-     */
     setDifficulty(difficulty) {
         const config = DIFFICULTIES[difficulty] || DIFFICULTIES.easy;
         this.rows = config.rows;
@@ -42,31 +41,33 @@ class Board {
         this.mines = config.mines;
         this.difficulty = difficulty;
         this.difficultyName = config.name;
+        this.lavaCount = config.lavaCount;
+        this.moveMines = config.moveMines;
     }
 
-    /**
-     * 获取难度配置
-     * @returns {object} 难度配置对象
-     */
     getDifficultyConfig() {
         return {
             difficulty: this.difficulty,
             rows: this.rows,
             cols: this.cols,
             mines: this.mines,
-            name: this.difficultyName
+            name: this.difficultyName,
+            lavaCount: this.lavaCount,
+            moveMines: this.moveMines
         };
     }
 
-    /**
-     * 初始化棋盘
-     * 创建所有格子并设置初始状态
-     */
     initialize() {
         this.grid = [];
         this.isFirstClick = true;
         this.minesPlaced = false;
         this.flagCount = 0;
+        this.lavaPositions = [];
+        
+        if (this.moveInterval) {
+            clearInterval(this.moveInterval);
+            this.moveInterval = null;
+        }
 
         for (let row = 0; row < this.rows; row++) {
             this.grid[row] = [];
@@ -75,18 +76,80 @@ class Board {
                     row: row,
                     col: col,
                     isMine: false,
+                    isLava: false,
+                    isBlocked: false,
                     state: CELL_STATE.COVERED,
-                    adjacentMines: 0
+                    adjacentMines: 0,
+                    adjacentLavas: 0
                 };
             }
         }
     }
 
-    /**
-     * 放置地雷（确保首次点击能展开大片空白区）
-     * @param {number} firstClickRow - 首次点击的行
-     * @param {number} firstClickCol - 首次点击的列
-     */
+    placeLavas(firstClickRow, firstClickCol) {
+        if (this.lavaCount === 0) return;
+        
+        const safeZonePositions = new Set();
+        const safeRadius = 2;
+        
+        for (let dr = -safeRadius; dr <= safeRadius; dr++) {
+            for (let dc = -safeRadius; dc <= safeRadius; dc++) {
+                const newRow = firstClickRow + dr;
+                const newCol = firstClickCol + dc;
+                if (this.isValidPosition(newRow, newCol)) {
+                    safeZonePositions.add(`${newRow},${newCol}`);
+                }
+            }
+        }
+
+        const availablePositions = [];
+        for (let row = 0; row < this.rows; row++) {
+            for (let col = 0; col < this.cols; col++) {
+                const key = `${row},${col}`;
+                if (!safeZonePositions.has(key) && !this.grid[row][col].isMine) {
+                    availablePositions.push({ row, col });
+                }
+            }
+        }
+
+        for (let i = availablePositions.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [availablePositions[i], availablePositions[j]] = [availablePositions[j], availablePositions[i]];
+        }
+
+        this.lavaPositions = [];
+        for (let i = 0; i < this.lavaCount && i < availablePositions.length; i++) {
+            const { row, col } = availablePositions[i];
+            this.grid[row][col].isLava = true;
+            this.lavaPositions.push({ row, col });
+        }
+
+        this.calculateAdjacentLavas();
+    }
+
+    calculateAdjacentLavas() {
+        for (let row = 0; row < this.rows; row++) {
+            for (let col = 0; col < this.cols; col++) {
+                if (!this.grid[row][col].isLava) {
+                    this.grid[row][col].adjacentLavas = this.countAdjacentLavas(row, col);
+                }
+            }
+        }
+    }
+
+    countAdjacentLavas(row, col) {
+        let count = 0;
+        const neighbors = this.getNeighbors(row, col);
+        
+        for (const neighbor of neighbors) {
+            if (this.grid[neighbor.row][neighbor.col].isLava) {
+                count++;
+            }
+        }
+        
+        return count;
+    }
+
     placeMines(firstClickRow, firstClickCol) {
         if (this.minesPlaced) return;
 
@@ -117,7 +180,7 @@ class Board {
             const availablePositions = [];
             for (let row = 0; row < this.rows; row++) {
                 for (let col = 0; col < this.cols; col++) {
-                    if (!safeZonePositions.has(`${row},${col}`)) {
+                    if (!safeZonePositions.has(`${row},${col}`) && !this.grid[row][col].isLava) {
                         availablePositions.push({ row, col });
                     }
                 }
@@ -146,9 +209,62 @@ class Board {
         this.minesPlaced = true;
     }
 
-    /**
-     * 计算每个格子周围的地雷数量
-     */
+    startMineMovement(callback) {
+        if (!this.moveMines || this.moveInterval) return;
+        
+        this.moveInterval = setInterval(() => {
+            this.moveAllMines();
+            if (callback && typeof callback === 'function') {
+                callback();
+            }
+        }, 10000);
+    }
+
+    stopMineMovement() {
+        if (this.moveInterval) {
+            clearInterval(this.moveInterval);
+            this.moveInterval = null;
+        }
+    }
+
+    moveAllMines() {
+        const minePositions = [];
+        const emptyPositions = [];
+
+        for (let row = 0; row < this.rows; row++) {
+            for (let col = 0; col < this.cols; col++) {
+                const cell = this.grid[row][col];
+                if (cell.isMine) {
+                    minePositions.push({ row, col });
+                } else if (!cell.isLava && cell.state === CELL_STATE.COVERED && !cell.isBlocked) {
+                    emptyPositions.push({ row, col });
+                }
+            }
+        }
+
+        if (emptyPositions.length === 0) return;
+
+        for (let i = emptyPositions.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [emptyPositions[i], emptyPositions[j]] = [emptyPositions[j], emptyPositions[i]];
+        }
+
+        for (let row = 0; row < this.rows; row++) {
+            for (let col = 0; col < this.cols; col++) {
+                this.grid[row][col].isMine = false;
+            }
+        }
+
+        let placeIndex = 0;
+        for (let i = 0; i < minePositions.length && placeIndex < emptyPositions.length; i++) {
+            const { row, col } = emptyPositions[placeIndex];
+            this.grid[row][col].isMine = true;
+            placeIndex++;
+        }
+
+        this.calculateAdjacentMines();
+    }
+
     calculateAdjacentMines() {
         for (let row = 0; row < this.rows; row++) {
             for (let col = 0; col < this.cols; col++) {
@@ -159,12 +275,6 @@ class Board {
         }
     }
 
-    /**
-     * 计算指定格子周围的地雷数量
-     * @param {number} row - 行号
-     * @param {number} col - 列号
-     * @returns {number} 周围地雷数量
-     */
     countAdjacentMines(row, col) {
         let count = 0;
         const neighbors = this.getNeighbors(row, col);
@@ -178,12 +288,6 @@ class Board {
         return count;
     }
 
-    /**
-     * 获取指定格子的所有相邻格子
-     * @param {number} row - 行号
-     * @param {number} col - 列号
-     * @returns {Array} 相邻格子坐标数组
-     */
     getNeighbors(row, col) {
         const neighbors = [];
         
@@ -203,22 +307,10 @@ class Board {
         return neighbors;
     }
 
-    /**
-     * 检查位置是否有效
-     * @param {number} row - 行号
-     * @param {number} col - 列号
-     * @returns {boolean} 是否有效
-     */
     isValidPosition(row, col) {
         return row >= 0 && row < this.rows && col >= 0 && col < this.cols;
     }
 
-    /**
-     * 揭开格子
-     * @param {number} row - 行号
-     * @param {number} col - 列号
-     * @returns {object} 结果对象 { success, isMine, cells }
-     */
     revealCell(row, col) {
         if (!this.isValidPosition(row, col)) {
             return { success: false };
@@ -226,12 +318,13 @@ class Board {
 
         const cell = this.grid[row][col];
 
-        if (cell.state !== CELL_STATE.COVERED) {
+        if (cell.state !== CELL_STATE.COVERED || cell.isBlocked) {
             return { success: false };
         }
 
         if (this.isFirstClick) {
             this.placeMines(row, col);
+            this.placeLavas(row, col);
             this.isFirstClick = false;
         }
 
@@ -244,21 +337,25 @@ class Board {
             };
         }
 
+        if (cell.isLava) {
+            cell.state = CELL_STATE.UNCOVERED;
+            return {
+                success: true,
+                isLava: true,
+                cell: { row, col }
+            };
+        }
+
         const revealedCells = this.floodFillReveal(row, col);
         
         return {
             success: true,
             isMine: false,
+            isLava: false,
             cells: revealedCells
         };
     }
 
-    /**
-     * 洪水填充算法揭开空白区域
-     * @param {number} startRow - 起始行
-     * @param {number} startCol - 起始列
-     * @returns {Array} 被揭开的格子数组
-     */
     floodFillReveal(startRow, startCol) {
         const revealedCells = [];
         const stack = [{ row: startRow, col: startCol }];
@@ -271,20 +368,24 @@ class Board {
             const cell = this.grid[row][col];
             
             if (cell.state !== CELL_STATE.COVERED) continue;
-            if (cell.isMine) continue;
+            if (cell.isMine || cell.isLava) continue;
 
             cell.state = CELL_STATE.UNCOVERED;
             revealedCells.push({
                 row,
                 col,
-                adjacentMines: cell.adjacentMines
+                adjacentMines: cell.adjacentMines,
+                adjacentLavas: cell.adjacentLavas
             });
 
-            if (cell.adjacentMines === 0) {
+            if (cell.adjacentMines === 0 && cell.adjacentLavas === 0) {
                 const neighbors = this.getNeighbors(row, col);
                 for (const neighbor of neighbors) {
                     const neighborCell = this.grid[neighbor.row][neighbor.col];
-                    if (neighborCell.state === CELL_STATE.COVERED && !neighborCell.isMine) {
+                    if (neighborCell.state === CELL_STATE.COVERED && 
+                        !neighborCell.isMine && 
+                        !neighborCell.isLava &&
+                        !neighborCell.isBlocked) {
                         stack.push(neighbor);
                     }
                 }
@@ -294,12 +395,6 @@ class Board {
         return revealedCells;
     }
 
-    /**
-     * 切换格子标记（旗帜/问号/无）
-     * @param {number} row - 行号
-     * @param {number} col - 列号
-     * @returns {object} 结果对象 { success, newState, flagChange }
-     */
     toggleFlag(row, col) {
         if (!this.isValidPosition(row, col)) {
             return { success: false };
@@ -307,7 +402,7 @@ class Board {
 
         const cell = this.grid[row][col];
 
-        if (cell.state === CELL_STATE.UNCOVERED) {
+        if (cell.state === CELL_STATE.UNCOVERED || cell.isBlocked) {
             return { success: false };
         }
 
@@ -336,13 +431,6 @@ class Board {
         };
     }
 
-    /**
-     * 快速揭开（中键点击/左右键同时点击）
-     * 当已标记的旗帜数量等于当前数字时，揭开周围未标记的格子
-     * @param {number} row - 行号
-     * @param {number} col - 列号
-     * @returns {object} 结果对象 { success, cells, hitMine }
-     */
     chordReveal(row, col) {
         if (!this.isValidPosition(row, col)) {
             return { success: false };
@@ -375,14 +463,20 @@ class Board {
         const revealedCells = [];
         let hitMine = false;
         let mineLocation = null;
+        let hitLava = false;
+        let lavaLocation = null;
 
         for (const neighbor of neighbors) {
             const neighborCell = this.grid[neighbor.row][neighbor.col];
             
-            if (neighborCell.state === CELL_STATE.COVERED) {
+            if (neighborCell.state === CELL_STATE.COVERED && !neighborCell.isBlocked) {
                 if (neighborCell.isMine) {
                     hitMine = true;
                     mineLocation = { row: neighbor.row, col: neighbor.col };
+                    neighborCell.state = CELL_STATE.UNCOVERED;
+                } else if (neighborCell.isLava) {
+                    hitLava = true;
+                    lavaLocation = { row: neighbor.row, col: neighbor.col };
                     neighborCell.state = CELL_STATE.UNCOVERED;
                 } else {
                     const result = this.floodFillReveal(neighbor.row, neighbor.col);
@@ -395,20 +489,18 @@ class Board {
             success: true,
             cells: revealedCells,
             hitMine: hitMine,
-            mineLocation: mineLocation
+            mineLocation: mineLocation,
+            hitLava: hitLava,
+            lavaLocation: lavaLocation
         };
     }
 
-    /**
-     * 检查游戏是否胜利
-     * @returns {boolean} 是否胜利
-     */
     checkWin() {
         for (let row = 0; row < this.rows; row++) {
             for (let col = 0; col < this.cols; col++) {
                 const cell = this.grid[row][col];
                 
-                if (!cell.isMine && cell.state !== CELL_STATE.UNCOVERED) {
+                if (!cell.isMine && !cell.isLava && !cell.isBlocked && cell.state !== CELL_STATE.UNCOVERED) {
                     return false;
                 }
             }
@@ -416,10 +508,6 @@ class Board {
         return true;
     }
 
-    /**
-     * 获取所有地雷位置（游戏结束时显示）
-     * @returns {Array} 地雷位置数组
-     */
     getAllMines() {
         const mines = [];
         for (let row = 0; row < this.rows; row++) {
@@ -436,10 +524,10 @@ class Board {
         return mines;
     }
 
-    /**
-     * 获取错误标记的地雷位置（即不是地雷但被标记为旗帜的位置）
-     * @returns {Array} 错误标记位置数组
-     */
+    getAllLavas() {
+        return [...this.lavaPositions];
+    }
+
     getWrongFlags() {
         const wrongFlags = [];
         for (let row = 0; row < this.rows; row++) {
@@ -453,20 +541,10 @@ class Board {
         return wrongFlags;
     }
 
-    /**
-     * 获取剩余雷数
-     * @returns {number} 剩余雷数
-     */
     getRemainingMines() {
         return this.mines - this.flagCount;
     }
 
-    /**
-     * 获取格子状态
-     * @param {number} row - 行号
-     * @param {number} col - 列号
-     * @returns {object|null} 格子对象
-     */
     getCell(row, col) {
         if (!this.isValidPosition(row, col)) {
             return null;
@@ -474,25 +552,120 @@ class Board {
         return { ...this.grid[row][col] };
     }
 
-    /**
-     * 获取所有难度选项
-     * @returns {object} 难度配置对象
-     */
+    blockCells(count = 5) {
+        const availableCells = [];
+        
+        for (let row = 0; row < this.rows; row++) {
+            for (let col = 0; col < this.cols; col++) {
+                const cell = this.grid[row][col];
+                if (cell.state === CELL_STATE.COVERED && !cell.isBlocked) {
+                    availableCells.push({ row, col });
+                }
+            }
+        }
+
+        for (let i = availableCells.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [availableCells[i], availableCells[j]] = [availableCells[j], availableCells[i]];
+        }
+
+        const blockedCells = [];
+        const autoFlaggedCells = [];
+
+        for (let i = 0; i < count && i < availableCells.length; i++) {
+            const { row, col } = availableCells[i];
+            this.grid[row][col].isBlocked = true;
+            this.grid[row][col].state = CELL_STATE.BLOCKED;
+            blockedCells.push({ row, col });
+
+            if (this.grid[row][col].isMine) {
+                autoFlaggedCells.push({ row, col });
+            }
+        }
+
+        return {
+            blockedCells,
+            autoFlaggedCells
+        };
+    }
+
+    getUncoveredSafeCount() {
+        let count = 0;
+        for (let row = 0; row < this.rows; row++) {
+            for (let col = 0; col < this.cols; col++) {
+                const cell = this.grid[row][col];
+                if (cell.state === CELL_STATE.UNCOVERED && !cell.isMine && !cell.isLava) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    reveal3x3Area(centerRow, centerCol) {
+        const revealedCells = [];
+        const hitMine = false;
+        const mineLocation = null;
+        const hitLava = false;
+        const lavaLocation = null;
+
+        for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+                const row = centerRow + dr;
+                const col = centerCol + dc;
+
+                if (!this.isValidPosition(row, col)) continue;
+
+                const cell = this.grid[row][col];
+                
+                if (cell.state === CELL_STATE.COVERED && !cell.isBlocked) {
+                    if (cell.isMine) {
+                        cell.state = CELL_STATE.UNCOVERED;
+                        return {
+                            success: true,
+                            isMine: true,
+                            cell: { row, col },
+                            cells: []
+                        };
+                    } else if (cell.isLava) {
+                        cell.state = CELL_STATE.UNCOVERED;
+                        return {
+                            success: true,
+                            isLava: true,
+                            cell: { row, col },
+                            cells: []
+                        };
+                    } else {
+                        const result = this.floodFillReveal(row, col);
+                        revealedCells.push(...result);
+                    }
+                }
+            }
+        }
+
+        return {
+            success: true,
+            isMine: false,
+            isLava: false,
+            cells: revealedCells
+        };
+    }
+
     static getDifficulties() {
         return { ...DIFFICULTIES };
     }
 
-    /**
-     * 获取格子状态枚举
-     * @returns {object} 格子状态枚举
-     */
     static getCellStates() {
         return { ...CELL_STATE };
     }
+
+    static getCellTypes() {
+        return { ...CELL_TYPE };
+    }
 }
 
-// 将 Board 类和常量导出到全局作用域
 window.Minesweeper = window.Minesweeper || {};
 window.Minesweeper.Board = Board;
 window.Minesweeper.DIFFICULTIES = DIFFICULTIES;
 window.Minesweeper.CELL_STATE = CELL_STATE;
+window.Minesweeper.CELL_TYPE = CELL_TYPE;
