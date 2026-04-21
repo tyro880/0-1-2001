@@ -1,0 +1,955 @@
+/* 全局重置 */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+}
+
+/* ==================== CSS 变量定义 ==================== */
+
+/* 默认主题 - 经典扫雷风格（清爽视觉） */
+:root {
+    --bg-primary: #008080;
+    --bg-secondary: #c0c0c0;
+    --bg-tertiary: #808080;
+    --text-primary: #000000;
+    --text-secondary: #333333;
+    --border-light: #ffffff;
+    --border-dark: #808080;
+    --button-bg: #c0c0c0;
+    --button-hover: #d0d0d0;
+    --cell-covered: #c0c0c0;
+    --cell-uncovered: #c0c0c0;
+    --cell-pressed: #b0b0b0;
+    --mine-red: #ff0000;
+    --flag-red: #ff0000;
+    --counter-bg: #000000;
+    --counter-text: #ff0000;
+    --modal-bg: #ffffff;
+    --card-bg: #c0c0c0;
+    --card-shadow: none;
+    --card-border-light: #ffffff;
+    --card-border-dark: #808080;
+}
+
+/* 经典主题 - Win95 风格扫雷（清爽视觉） */
+[data-theme="classic"] {
+    --bg-primary: #008080;
+    --bg-secondary: #c0c0c0;
+    --bg-tertiary: #808080;
+    --text-primary: #000000;
+    --text-secondary: #333333;
+    --border-light: #ffffff;
+    --border-dark: #808080;
+    --button-bg: #c0c0c0;
+    --button-hover: #d0d0d0;
+    --cell-covered: #c0c0c0;
+    --cell-uncovered: #c0c0c0;
+    --cell-pressed: #b0b0b0;
+    --mine-red: #ff0000;
+    --flag-red: #ff0000;
+    --counter-bg: #000000;
+    --counter-text: #ff0000;
+    --modal-bg: #ffffff;
+    --card-bg: #c0c0c0;
+    --card-shadow: none;
+    --card-border-light: #ffffff;
+    --card-border-dark: #808080;
+}
+
+/* 暗色主题 - 低对比度，柔和不刺眼 */
+[data-theme="dark"] {
+    --bg-primary: #1e1e2e;
+    --bg-secondary: #2a2a3e;
+    --bg-tertiary: #3a3a4e;
+    --text-primary: #cdd6f4;
+    --text-secondary: #a6adc8;
+    --border-light: #45475a;
+    --border-dark: #11111b;
+    --button-bg: #313244;
+    --button-hover: #45475a;
+    --cell-covered: #313244;
+    --cell-uncovered: #1e1e2e;
+    --cell-pressed: #11111b;
+    --mine-red: #f38ba8;
+    --flag-red: #f38ba8;
+    --counter-bg: #11111b;
+    --counter-text: #f38ba8;
+    --modal-bg: #313244;
+    --card-bg: #313244;
+    --card-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    --card-border-light: #45475a;
+    --card-border-dark: #11111b;
+}
+
+/* 护眼主题 - 豆沙绿色 (#C7EDCC)，柔和舒适 */
+[data-theme="eye-care"] {
+    --bg-primary: #C7EDCC;
+    --bg-secondary: #D5F0D9;
+    --bg-tertiary: #B8D8BC;
+    --text-primary: #2E5330;
+    --text-secondary: #4A7A4C;
+    --border-light: #ffffff;
+    --border-dark: #9CC59E;
+    --button-bg: #D5F0D9;
+    --button-hover: #E3F7E5;
+    --cell-covered: #D5F0D9;
+    --cell-uncovered: #E8F5EA;
+    --cell-pressed: #C7EDCC;
+    --mine-red: #D32F2F;
+    --flag-red: #D32F2F;
+    --counter-bg: #2E5330;
+    --counter-text: #FFEB3B;
+    --modal-bg: #E8F5EA;
+    --card-bg: #D5F0D9;
+    --card-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    --card-border-light: #ffffff;
+    --card-border-dark: #9CC59E;
+}
+
+/* ==================== 基础样式 ==================== */
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: var(--bg-primary);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    color: var(--text-primary);
+    transition: all 0.3s ease;
+}
+
+.container {
+    max-width: 100%;
+    width: 100%;
+}
+
+.screen {
+    display: none;
+    animation: fadeIn 0.4s ease;
+}
+
+.screen.active {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 80vh;
+}
+
+@keyframes fadeIn {
+    from { 
+        opacity: 0; 
+        transform: translateY(-20px) scale(0.95); 
+    }
+    to { 
+        opacity: 1; 
+        transform: translateY(0) scale(1); 
+    }
+}
+
+/* ==================== 卡片容器样式（统一用于所有主题） ==================== */
+
+.card-container {
+    background: var(--card-bg);
+    padding: 40px 50px;
+    border: 4px solid;
+    border-color: var(--card-border-light) var(--card-border-dark) var(--card-border-dark) var(--card-border-light);
+    box-shadow: var(--card-shadow);
+}
+
+/* ==================== 主菜单样式 ==================== */
+
+.game-title {
+    font-size: 3rem;
+    margin-bottom: 40px;
+    color: var(--text-primary);
+    font-weight: bold;
+    letter-spacing: 2px;
+    text-align: center;
+}
+
+.menu-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+/* 统一按钮样式 */
+.menu-btn,
+.difficulty-btn,
+.control-btn,
+.back-btn,
+.tab-btn,
+.theme-btn,
+.modal-btn {
+    padding: 14px 45px;
+    font-size: 1.1rem;
+    background: var(--button-bg);
+    border: 3px solid;
+    border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+    border-radius: 0;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    color: var(--text-primary);
+    font-weight: 600;
+    position: relative;
+}
+
+.menu-btn:hover,
+.difficulty-btn:hover,
+.control-btn:hover,
+.back-btn:hover,
+.tab-btn:hover:not(.active),
+.theme-btn:hover:not(.active),
+.modal-btn:hover {
+    background: var(--button-hover);
+}
+
+.menu-btn:active,
+.difficulty-btn:active,
+.control-btn:active,
+.back-btn:active,
+.tab-btn:active:not(.active),
+.theme-btn:active:not(.active),
+.modal-btn:active {
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+}
+
+.tab-btn.active,
+.theme-btn.active {
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+    background: var(--bg-secondary);
+}
+
+.modal-btn.primary {
+    background: #4CAF50;
+    border-color: #81C784 #2E7D32 #2E7D32 #81C784;
+    color: #ffffff;
+}
+
+.modal-btn.primary:hover {
+    background: #66BB6A;
+}
+
+.modal-btn.primary:active {
+    border-color: #2E7D32 #81C784 #81C784 #2E7D32;
+}
+
+.current-difficulty {
+    font-size: 1rem;
+    color: var(--text-secondary);
+    background: var(--bg-secondary);
+    padding: 12px 25px;
+    border: 2px solid;
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+    text-align: center;
+}
+
+/* ==================== 难度选择样式 ==================== */
+
+#difficulty-screen h2 {
+    margin-bottom: 30px;
+    font-size: 2rem;
+    color: var(--text-primary);
+    text-align: center;
+}
+
+.difficulty-options {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-bottom: 30px;
+    max-width: 380px;
+    width: 100%;
+}
+
+.difficulty-btn {
+    padding: 18px 25px;
+    text-align: left;
+}
+
+.diff-name {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: var(--text-primary);
+    margin-bottom: 5px;
+}
+
+.diff-desc {
+    font-size: 1rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+/* ==================== 游戏界面样式 ==================== */
+
+#game-screen {
+    padding: 10px;
+}
+
+.game-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--bg-secondary);
+    border: 4px solid;
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+    margin-bottom: 10px;
+    gap: 10px;
+}
+
+.mine-counter, .timer {
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 2rem;
+    font-weight: bold;
+    background: var(--counter-bg);
+    color: var(--counter-text);
+    padding: 5px 12px;
+    border: 3px solid;
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+    min-width: 80px;
+    text-align: center;
+    letter-spacing: 2px;
+}
+
+.face-btn {
+    font-size: 2rem;
+    background: var(--button-bg);
+    border: 3px solid;
+    border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+    cursor: pointer;
+    padding: 6px 15px;
+    transition: all 0.1s ease;
+}
+
+.face-btn:active {
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+}
+
+.board-container {
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+    max-width: 100%;
+    background: var(--bg-secondary);
+    border: 4px solid;
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+    padding: 5px;
+}
+
+.board {
+    display: grid;
+    gap: 0;
+    background: var(--bg-tertiary);
+}
+
+/* ==================== 格子 3D 效果 ==================== */
+
+/* 凸起状态（未揭开） */
+.cell {
+    width: 28px;
+    height: 28px;
+    background: var(--cell-covered);
+    border-top: 4px solid var(--border-light);
+    border-left: 4px solid var(--border-light);
+    border-right: 4px solid var(--border-dark);
+    border-bottom: 4px solid var(--border-dark);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: all 0.05s ease;
+    position: relative;
+}
+
+.cell:hover:not(.uncovered) {
+    filter: brightness(1.05);
+}
+
+/* 按下状态 */
+.cell:active:not(.uncovered),
+.cell.pressed,
+.cell.chord-highlight {
+    border-top: 2px solid var(--border-dark);
+    border-left: 2px solid var(--border-dark);
+    border-right: 2px solid var(--border-light);
+    border-bottom: 2px solid var(--border-light);
+    background: var(--cell-pressed);
+}
+
+/* 已揭开状态（凹陷） */
+.cell.uncovered {
+    background: var(--cell-uncovered);
+    border-top: 1px solid var(--border-dark);
+    border-left: 1px solid var(--border-dark);
+    border-right: 1px solid var(--border-light);
+    border-bottom: 1px solid var(--border-light);
+}
+
+/* 暗色主题格子样式 */
+[data-theme="dark"] .cell {
+    border-top-width: 3px;
+    border-left-width: 3px;
+    border-right-width: 3px;
+    border-bottom-width: 3px;
+}
+
+/* ==================== 数字颜色 - 标准扫雷配色 ==================== */
+
+/* 所有主题使用统一的数字颜色 */
+.cell[data-count="1"] { color: #0000FF !important; }
+.cell[data-count="2"] { color: #008000 !important; }
+.cell[data-count="3"] { color: #FF0000 !important; }
+.cell[data-count="4"] { color: #000080 !important; }
+.cell[data-count="5"] { color: #800000 !important; }
+.cell[data-count="6"] { color: #008080 !important; }
+.cell[data-count="7"] { color: #000000 !important; }
+.cell[data-count="8"] { color: #808080 !important; }
+
+/* 暗色主题数字颜色微调（更柔和） */
+[data-theme="dark"] .cell[data-count="1"] { color: #60A5FA !important; }
+[data-theme="dark"] .cell[data-count="2"] { color: #34D399 !important; }
+[data-theme="dark"] .cell[data-count="3"] { color: #F87171 !important; }
+[data-theme="dark"] .cell[data-count="4"] { color: #A78BFA !important; }
+[data-theme="dark"] .cell[data-count="5"] { color: #FB923C !important; }
+[data-theme="dark"] .cell[data-count="6"] { color: #2DD4BF !important; }
+[data-theme="dark"] .cell[data-count="7"] { color: #E5E7EB !important; }
+[data-theme="dark"] .cell[data-count="8"] { color: #9CA3AF !important; }
+
+/* ==================== 红旗图标样式 ==================== */
+
+.cell.flagged::before {
+    content: '';
+    position: absolute;
+    width: 5px;
+    height: 16px;
+    background: #000000;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1;
+}
+
+.cell.flagged::after {
+    content: '';
+    position: absolute;
+    width: 0;
+    height: 0;
+    border-top: 7px solid transparent;
+    border-bottom: 7px solid transparent;
+    border-left: 12px solid var(--flag-red);
+    top: 50%;
+    left: calc(50% + 2px);
+    transform: translateY(-50%);
+    z-index: 2;
+    filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.2));
+}
+
+/* 问号标记 */
+.cell.question::before {
+    content: '?';
+    color: var(--text-primary);
+    font-size: 18px;
+    font-weight: bold;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+/* 地雷和爆炸 */
+.cell.mine {
+    background: var(--mine-red) !important;
+}
+
+.cell.exploded {
+    background: var(--mine-red) !important;
+    animation: mineExplode 0.4s ease;
+}
+
+@keyframes mineExplode {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.3); }
+    60% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+/* ==================== 游戏控制按钮 ==================== */
+
+.game-controls {
+    display: flex;
+    gap: 15px;
+    margin-top: 15px;
+}
+
+.control-btn {
+    border: 3px solid;
+    border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+    color: var(--text-primary);
+}
+
+/* ==================== 排行榜样式 ==================== */
+
+#leaderboard-screen h2 {
+    margin-bottom: 25px;
+    font-size: 2rem;
+    color: var(--text-primary);
+    text-align: center;
+}
+
+.leaderboard-tabs {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 20px;
+}
+
+.leaderboard-content {
+    width: 100%;
+    max-width: 380px;
+    margin-bottom: 25px;
+}
+
+#leaderboard-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--bg-secondary);
+    border: 3px solid;
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+}
+
+#leaderboard-table th,
+#leaderboard-table td {
+    padding: 12px 15px;
+    text-align: center;
+    border: 1px solid var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+#leaderboard-table th {
+    background: var(--bg-tertiary);
+    font-weight: bold;
+}
+
+#leaderboard-table tr:hover td {
+    background: var(--button-hover);
+}
+
+.no-records {
+    text-align: center;
+    padding: 40px;
+    color: var(--text-secondary);
+    font-size: 1.1rem;
+    display: none;
+}
+
+.no-records.active {
+    display: block;
+}
+
+/* ==================== 设置样式 ==================== */
+
+#settings-screen h2 {
+    margin-bottom: 30px;
+    font-size: 2rem;
+    color: var(--text-primary);
+    text-align: center;
+}
+
+.settings-options {
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+    margin-bottom: 30px;
+    width: 100%;
+    max-width: 400px;
+}
+
+.setting-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 20px;
+    background: var(--bg-secondary);
+    border: 2px solid;
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+}
+
+.setting-item label {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+/* 开关按钮 */
+.toggle-switch {
+    position: relative;
+    width: 60px;
+    height: 30px;
+}
+
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-switch label {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--bg-tertiary);
+    transition: 0.3s;
+    border: 2px solid;
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+}
+
+.toggle-switch label:before {
+    position: absolute;
+    content: "";
+    height: 22px;
+    width: 22px;
+    left: 2px;
+    bottom: 2px;
+    background: var(--button-bg);
+    transition: 0.3s;
+    border: 2px solid;
+    border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+}
+
+.toggle-switch input:checked + label {
+    background: #4CAF50;
+}
+
+.toggle-switch input:checked + label:before {
+    transform: translateX(30px);
+}
+
+.theme-options {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+/* ==================== 帮助样式 ==================== */
+
+#help-screen h2 {
+    margin-bottom: 25px;
+    font-size: 2rem;
+    color: var(--text-primary);
+    text-align: center;
+}
+
+.help-content {
+    max-width: 100%;
+    background: var(--bg-secondary);
+    padding: 30px;
+    margin-bottom: 25px;
+    line-height: 1.8;
+    border: 2px solid;
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+}
+
+.help-content h3 {
+    margin-top: 20px;
+    margin-bottom: 10px;
+    color: var(--text-primary);
+    font-size: 1.2rem;
+    font-weight: bold;
+}
+
+.help-content h3:first-child {
+    margin-top: 0;
+}
+
+.help-content p {
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.help-content ul {
+    margin-left: 25px;
+    margin-bottom: 15px;
+}
+
+.help-content li {
+    margin-bottom: 8px;
+    color: var(--text-secondary);
+}
+
+/* ==================== 模态框样式 ==================== */
+
+.modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.6);
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    animation: fadeIn 0.3s ease;
+}
+
+.modal.active {
+    display: flex;
+}
+
+.modal-content {
+    background: var(--modal-bg);
+    padding: 35px;
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+    border: 5px solid;
+    border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+    animation: scaleIn 0.4s ease;
+}
+
+@keyframes scaleIn {
+    from { 
+        transform: scale(0.8); 
+        opacity: 0;
+    }
+    to { 
+        transform: scale(1); 
+        opacity: 1;
+    }
+}
+
+.modal-content h2 {
+    margin-bottom: 20px;
+    font-size: 1.8rem;
+    color: var(--text-primary);
+}
+
+.modal-content p {
+    margin-bottom: 20px;
+    font-size: 1.1rem;
+    color: var(--text-secondary);
+}
+
+.name-input {
+    margin-bottom: 25px;
+}
+
+.name-input label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.name-input input {
+    width: 100%;
+    padding: 12px 15px;
+    font-size: 1rem;
+    border: 3px solid;
+    border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+}
+
+.name-input input:focus {
+    outline: none;
+    border-color: #4CAF50;
+}
+
+.modal-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+
+/* ==================== 响应式设计 ==================== */
+
+@media (max-width: 768px) {
+    .card-container {
+        padding: 25px 30px;
+        margin: 10px;
+    }
+
+    .game-title {
+        font-size: 2.2rem;
+        margin-bottom: 30px;
+    }
+
+    .menu-btn,
+    .difficulty-btn,
+    .control-btn,
+    .back-btn {
+        padding: 12px 35px;
+        font-size: 1rem;
+    }
+
+    .cell {
+        width: 22px;
+        height: 22px;
+        font-size: 12px;
+        border-top-width: 3px;
+        border-left-width: 3px;
+        border-right-width: 3px;
+        border-bottom-width: 3px;
+    }
+
+    .game-header {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .mine-counter, .timer {
+        font-size: 1.5rem;
+        min-width: 65px;
+        padding: 4px 8px;
+    }
+
+    .face-btn {
+        font-size: 1.6rem;
+        padding: 4px 10px;
+    }
+
+    .screen.active {
+        min-height: auto;
+        padding: 15px 0;
+    }
+
+    .help-content {
+        padding: 20px;
+    }
+
+    .modal-content {
+        padding: 25px 20px;
+    }
+}
+
+@media (max-width: 480px) {
+    .difficulty-options {
+        gap: 10px;
+    }
+
+    .difficulty-btn {
+        padding: 15px 18px;
+    }
+
+    .diff-name {
+        font-size: 1.1rem;
+    }
+
+    .diff-desc {
+        font-size: 0.9rem;
+    }
+
+    .setting-item {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .theme-options {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .cell {
+        width: 18px;
+        height: 18px;
+        font-size: 10px;
+    }
+
+    .cell.flagged::before {
+        height: 10px;
+        width: 3px;
+        bottom: 3px;
+    }
+
+    .cell.flagged::after {
+        border-top: 4px solid transparent;
+        border-bottom: 4px solid transparent;
+        border-left: 8px solid var(--flag-red);
+        left: calc(50% + 1px);
+    }
+}
+
+/* ==================== 动画效果 ==================== */
+
+.cell.uncovered {
+    animation: revealCell 0.12s ease;
+}
+
+@keyframes revealCell {
+    from { 
+        transform: scale(0.92);
+    }
+    to { 
+        transform: scale(1);
+    }
+}
+
+/* 悬停效果 */
+.cell.uncovered[data-count]:hover {
+    filter: brightness(0.95);
+}
+
+/* ==================== 主题特定的背景效果 ==================== */
+
+/* 经典/护眼主题无特殊背景 */
+[data-theme="classic"] body,
+[data-theme="eye-care"] body {
+    background: var(--bg-primary);
+}
+
+/* 暗色主题添加柔和光斑 */
+[data-theme="dark"] body {
+    background: linear-gradient(135deg, #1e1e2e 0%, #313244 50%, #1e1e2e 100%);
+    position: relative;
+}
+
+[data-theme="dark"] body::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: 
+        radial-gradient(circle at 20% 80%, rgba(205, 214, 244, 0.03) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(205, 214, 244, 0.03) 0%, transparent 50%);
+    pointer-events: none;
+}
+
+/* ==================== 控制按钮边框增强 ==================== */
+
+.control-btn {
+    border: 3px solid;
+    border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+    color: var(--text-primary);
+    font-weight: bold;
+}
+
+/* 确保按钮在任何主题下都清晰可见 */
+[data-theme="dark"] .control-btn {
+    border-color: #45475a #11111b #11111b #45475a;
+    color: #cdd6f4;
+}
+
+[data-theme="dark"] .control-btn:hover {
+    background: #45475a;
+}
+
+[data-theme="eye-care"] .control-btn {
+    border-color: #ffffff #9CC59E #9CC59E #ffffff;
+    color: #2E5330;
+}
