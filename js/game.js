@@ -28,6 +28,10 @@ class Game {
             iron: 0,
             trap: 0
         };
+        this.collected = {
+            gold: 0,
+            iron: 0
+        };
         this.dugCount = 0;
         this.eventModalShowing = false;
         this.$board = null;
@@ -41,6 +45,8 @@ class Game {
         this.$minerStatus = null;
         this.$levelIcon = null;
         this.$levelName = null;
+        this.$goldCount = null;
+        this.$ironCount = null;
         
         this.initDOM();
         this.bindEvents();
@@ -58,6 +64,8 @@ class Game {
         this.$minerStatus = document.getElementById('miner-status');
         this.$levelIcon = document.getElementById('level-icon');
         this.$levelName = document.getElementById('level-name');
+        this.$goldCount = document.getElementById('gold-count');
+        this.$ironCount = document.getElementById('iron-count');
     }
 
     bindEvents() {
@@ -121,6 +129,7 @@ class Game {
         this.items = { lamp: 3, shield: 2, radar: 1 };
         this.hasShieldActive = false;
         this.inventory = { gold: 0, iron: 0, trap: 0 };
+        this.collected = { gold: 0, iron: 0 };
         this.dugCount = 0;
         
         this.clearTimeouts();
@@ -339,21 +348,35 @@ class Game {
         let title = '';
         let text = '';
         let isTrap = false;
+        let synthesized = false;
+        let synthItem = '';
         
         switch (type) {
             case CELL_TYPE.GOLD:
                 this.score += 50;
                 this.inventory.gold++;
+                this.collected.gold++;
                 title = '🥇 发现金矿！';
                 text = '挖到了珍贵的金矿！获得 50 分！';
                 if (this.$minerStatus) this.$minerStatus.textContent = '挖到金矿！';
+                const synthResult = this.trySynthesize();
+                if (synthResult.synthesized) {
+                    synthesized = true;
+                    synthItem = synthResult.item;
+                }
                 break;
             case CELL_TYPE.IRON:
                 this.score += 20;
                 this.inventory.iron++;
-                title = '🥈 发现铁矿！';
-                text = '挖到了优质铁矿！获得 20 分！';
-                if (this.$minerStatus) this.$minerStatus.textContent = '挖到铁矿！';
+                this.collected.iron++;
+                title = '🥈 发现银矿！';
+                text = '挖到了优质银矿！获得 20 分！';
+                if (this.$minerStatus) this.$minerStatus.textContent = '挖到银矿！';
+                const synthIronResult = this.trySynthesize();
+                if (synthIronResult.synthesized) {
+                    synthesized = true;
+                    synthItem = synthIronResult.item;
+                }
                 break;
             case CELL_TYPE.TRAP:
                 this.inventory.trap++;
@@ -377,6 +400,14 @@ class Game {
         
         this.updateAllDisplays();
         
+        if (synthesized) {
+            if (synthItem === 'lamp') {
+                text = '收集的矿石已合成 🔦 探照灯！道具数量 +1';
+            } else if (synthItem === 'shield') {
+                text = '收集的矿石已合成 🛡️ 护盾！道具数量 +1';
+            }
+        }
+        
         if (type !== CELL_TYPE.EMPTY) {
             this.showEventPopup(title, text);
         }
@@ -386,6 +417,54 @@ class Game {
             setTimeout(function() {
                 self.gameOver();
             }, 500);
+        }
+    }
+
+    trySynthesize() {
+        if (this.collected.gold >= 3) {
+            this.collected.gold -= 3;
+            this.items.shield++;
+            this.updateItemDisplay();
+            this.updateOreDisplay();
+            return { synthesized: true, item: 'shield' };
+        }
+        
+        if (this.collected.iron >= 5) {
+            this.collected.iron -= 5;
+            this.items.lamp++;
+            this.updateItemDisplay();
+            this.updateOreDisplay();
+            return { synthesized: true, item: 'lamp' };
+        }
+        
+        if (this.collected.gold >= 1 && this.collected.iron < 5) {
+            const goldAsIron = this.collected.gold * 5;
+            const totalIron = goldAsIron + this.collected.iron;
+            
+            if (totalIron >= 5) {
+                let needed = 5 - this.collected.iron;
+                const goldNeeded = Math.ceil(needed / 5);
+                
+                if (this.collected.gold >= goldNeeded) {
+                    this.collected.gold -= goldNeeded;
+                    this.collected.iron = 0;
+                    this.items.lamp++;
+                    this.updateItemDisplay();
+                    this.updateOreDisplay();
+                    return { synthesized: true, item: 'lamp' };
+                }
+            }
+        }
+        
+        return { synthesized: false };
+    }
+
+    updateOreDisplay() {
+        if (this.$goldCount) {
+            this.$goldCount.textContent = '×' + this.collected.gold;
+        }
+        if (this.$ironCount) {
+            this.$ironCount.textContent = '×' + this.collected.iron;
         }
     }
 
@@ -562,6 +641,7 @@ class Game {
         this.updateHealthDisplay();
         this.updateItemDisplay();
         this.updateMinerDisplay();
+        this.updateOreDisplay();
     }
 
     updateTimerDisplay() {

@@ -20,7 +20,7 @@ const DIFFICULTIES = {
         cols: 9,
         name: '浅层矿洞',
         icon: '🌿',
-        goldCount: 10,
+        goldCount: 5,
         ironCount: 15,
         trapCount: 6,
         wallRatio: 0.20,
@@ -32,8 +32,8 @@ const DIFFICULTIES = {
         cols: 12,
         name: '中层矿洞',
         icon: '🔥',
-        goldCount: 18,
-        ironCount: 28,
+        goldCount: 10,
+        ironCount: 30,
         trapCount: 15,
         wallRatio: 0.30,
         movingTraps: false,
@@ -44,7 +44,7 @@ const DIFFICULTIES = {
         cols: 16,
         name: '深层矿洞',
         icon: '💀',
-        goldCount: 30,
+        goldCount: 15,
         ironCount: 45,
         trapCount: 35,
         wallRatio: 0.25,
@@ -91,6 +91,8 @@ class Board {
 
         this.grid[0][0].type = CELL_TYPE.EMPTY;
         this.grid[0][0].state = CELL_STATE.REVEALED;
+        
+        this.validatePathAndFix();
     }
 
     placeWalls(ratio) {
@@ -177,6 +179,112 @@ class Board {
                 placed++;
             }
             attempts++;
+        }
+    }
+
+    findExitPosition() {
+        for (let r = 0; r < this.rows; r++) {
+            for (let c = 0; c < this.cols; c++) {
+                if (this.grid[r][c].type === CELL_TYPE.EXIT) {
+                    return { r, c };
+                }
+            }
+        }
+        return null;
+    }
+
+    canPassThrough(r, c) {
+        if (r < 0 || r >= this.rows || c < 0 || c >= this.cols) {
+            return false;
+        }
+        return this.grid[r][c].type !== CELL_TYPE.WALL;
+    }
+
+    bfsFindPath(startR, startC, targetR, targetC) {
+        const queue = [{ r: startR, c: startC, path: [{ r: startR, c: startC }] }];
+        const visited = new Set();
+        visited.add(`${startR},${startC}`);
+
+        const directions = [
+            [-1, 0], [1, 0], [0, -1], [0, 1]
+        ];
+
+        while (queue.length > 0) {
+            const current = queue.shift();
+            
+            if (current.r === targetR && current.c === targetC) {
+                return current.path;
+            }
+
+            for (const [dr, dc] of directions) {
+                const nr = current.r + dr;
+                const nc = current.c + dc;
+                const key = `${nr},${nc}`;
+
+                if (!visited.has(key) && this.canPassThrough(nr, nc)) {
+                    visited.add(key);
+                    queue.push({
+                        r: nr,
+                        c: nc,
+                        path: [...current.path, { r: nr, c: nc }]
+                    });
+                }
+            }
+        }
+
+        return null;
+    }
+
+    findNearestWallToRemove(exitR, exitC) {
+        const directions = [
+            [-1, 0], [1, 0], [0, -1], [0, 1]
+        ];
+
+        const queue = [];
+        const visited = new Set();
+
+        queue.push({ r: exitR, c: exitC, dist: 0 });
+        visited.add(`${exitR},${exitC}`);
+
+        while (queue.length > 0) {
+            const current = queue.shift();
+
+            for (const [dr, dc] of directions) {
+                const nr = current.r + dr;
+                const nc = current.c + dc;
+                const key = `${nr},${nc}`;
+
+                if (nr < 0 || nr >= this.rows || nc < 0 || nc >= this.cols) continue;
+                if (visited.has(key)) continue;
+
+                visited.add(key);
+
+                if (this.grid[nr][nc].type === CELL_TYPE.WALL) {
+                    if (!(nr === 0 && nc === 0)) {
+                        return { r: nr, c: nc };
+                    }
+                }
+
+                queue.push({ r: nr, c: nc, dist: current.dist + 1 });
+            }
+        }
+
+        return null;
+    }
+
+    validatePathAndFix() {
+        const exitPos = this.findExitPosition();
+        if (!exitPos) return;
+
+        const path = this.bfsFindPath(0, 0, exitPos.r, exitPos.c);
+        
+        if (path === null) {
+            const wallToRemove = this.findNearestWallToRemove(exitPos.r, exitPos.c);
+            if (wallToRemove) {
+                this.grid[wallToRemove.r][wallToRemove.c].type = CELL_TYPE.EMPTY;
+                this.grid[wallToRemove.r][wallToRemove.c].state = CELL_STATE.REVEALED;
+                this.validatePathAndFix();
+            }
         }
     }
 
