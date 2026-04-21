@@ -98,5 +98,6 @@ class Timer {
 }
 
 // 将 Timer 类导出到全局作用域，供其他模块使用
+window.Timer = Timer;
 window.Minesweeper = window.Minesweeper || {};
 window.Minesweeper.Timer = Timer;

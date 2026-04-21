@@ -1,403 +1,246 @@
-/**
- * 主菜单功能模块
- * 负责菜单界面切换、难度选择、排行榜、设置等功能
- */
-
-class MenuManager {
+class Menu {
     constructor() {
         this.currentDifficulty = 'easy';
         this.currentTheme = 'classic';
-        this.soundEnabled = true;
-        this.gameController = null;
-        
-        this.initialize();
+        this.initElements();
+        this.bindEvents();
+        this.loadSettings();
+        this.updateDifficultyDisplay();
     }
 
-    initialize() {
-        this.loadSettings();
-        this.applyTheme(this.currentTheme);
-        this.bindEvents();
-        this.updateDifficultyDisplay();
-        this.showScreen('main-menu');
+    initElements() {
+        this.$screens = {
+            main: document.getElementById('main-menu'),
+            difficulty: document.getElementById('difficulty-screen'),
+            leaderboard: document.getElementById('leaderboard-screen'),
+            settings: document.getElementById('settings-screen'),
+            help: document.getElementById('help-screen'),
+            game: document.getElementById('game-screen')
+        };
+        
+        this.$difficultyDisplay = document.getElementById('difficulty-display');
+        this.$levelIcon = document.getElementById('level-icon');
+        this.$levelName = document.getElementById('level-name');
+        
+        this.$playerName = document.getElementById('player-name');
     }
 
     bindEvents() {
-        const btnStart = document.getElementById('btn-start');
-        if (btnStart) btnStart.addEventListener('click', () => this.startGame());
+        document.getElementById('btn-start')?.addEventListener('click', () => {
+            this.showScreen('game');
+            window.game?.newGame(this.currentDifficulty);
+        });
 
-        const btnDifficulty = document.getElementById('btn-difficulty');
-        if (btnDifficulty) btnDifficulty.addEventListener('click', () => this.showScreen('difficulty-screen'));
+        document.getElementById('btn-difficulty')?.addEventListener('click', () => {
+            this.showScreen('difficulty');
+        });
 
-        const btnLeaderboard = document.getElementById('btn-leaderboard');
-        if (btnLeaderboard) btnLeaderboard.addEventListener('click', () => this.showLeaderboard());
+        document.getElementById('btn-leaderboard')?.addEventListener('click', () => {
+            this.showScreen('leaderboard');
+            this.loadLeaderboard(this.currentDifficulty);
+        });
 
-        const btnSettings = document.getElementById('btn-settings');
-        if (btnSettings) btnSettings.addEventListener('click', () => this.showScreen('settings-screen'));
+        document.getElementById('btn-settings')?.addEventListener('click', () => {
+            this.showScreen('settings');
+        });
 
-        const btnHelp = document.getElementById('btn-help');
-        if (btnHelp) btnHelp.addEventListener('click', () => this.showScreen('help-screen'));
+        document.getElementById('btn-help')?.addEventListener('click', () => {
+            this.showScreen('help');
+        });
+
+        document.getElementById('btn-back-from-diff')?.addEventListener('click', () => {
+            this.showScreen('main');
+        });
+
+        document.getElementById('btn-back-from-leader')?.addEventListener('click', () => {
+            this.showScreen('main');
+        });
+
+        document.getElementById('btn-back-from-settings')?.addEventListener('click', () => {
+            this.showScreen('main');
+        });
+
+        document.getElementById('btn-back-from-help')?.addEventListener('click', () => {
+            this.showScreen('main');
+        });
+
+        document.getElementById('btn-back-to-menu')?.addEventListener('click', () => {
+            this.showScreen('main');
+        });
+
+        document.getElementById('btn-new-game')?.addEventListener('click', () => {
+            window.game?.newGame(this.currentDifficulty);
+        });
 
         document.querySelectorAll('.difficulty-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                const difficulty = btn.dataset.difficulty;
-                if (difficulty) {
-                    this.setDifficulty(difficulty);
-                    this.showScreen('main-menu');
-                }
+                this.currentDifficulty = btn.dataset.difficulty;
+                this.updateDifficultyDisplay();
+                this.saveSettings();
+                this.showScreen('main');
             });
         });
-
-        const btnBackFromDiff = document.getElementById('btn-back-from-diff');
-        if (btnBackFromDiff) btnBackFromDiff.addEventListener('click', () => this.showScreen('main-menu'));
 
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                const difficulty = btn.dataset.difficulty;
-                if (difficulty) {
-                    this.switchLeaderboardTab(difficulty);
-                }
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                this.loadLeaderboard(btn.dataset.difficulty);
             });
         });
-
-        const btnBackFromLeader = document.getElementById('btn-back-from-leader');
-        if (btnBackFromLeader) btnBackFromLeader.addEventListener('click', () => this.showScreen('main-menu'));
-
-        const soundCheckbox = document.getElementById('sound-checkbox');
-        if (soundCheckbox) {
-            soundCheckbox.checked = this.soundEnabled;
-            soundCheckbox.addEventListener('change', (e) => {
-                this.setSoundEnabled(e.target.checked);
-            });
-        }
 
         document.querySelectorAll('.theme-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                const theme = btn.dataset.theme;
-                if (theme) {
-                    this.setTheme(theme);
-                }
+                document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                this.setTheme(btn.dataset.theme);
             });
         });
 
-        const btnBackFromSettings = document.getElementById('btn-back-from-settings');
-        if (btnBackFromSettings) btnBackFromSettings.addEventListener('click', () => this.showScreen('main-menu'));
-
-        const btnBackFromHelp = document.getElementById('btn-back-from-help');
-        if (btnBackFromHelp) btnBackFromHelp.addEventListener('click', () => this.showScreen('main-menu'));
-
-        const btnBackToMenu = document.getElementById('btn-back-to-menu');
-        if (btnBackToMenu) btnBackToMenu.addEventListener('click', () => this.returnToMenu());
-
-        const btnNewGame = document.getElementById('btn-new-game');
-        if (btnNewGame) btnNewGame.addEventListener('click', () => this.newGame());
-
-        const faceBtn = document.getElementById('face-btn');
-        if (faceBtn) faceBtn.addEventListener('click', () => this.newGame());
-
-        const btnSaveScore = document.getElementById('btn-save-score');
-        if (btnSaveScore) btnSaveScore.addEventListener('click', () => this.saveScore());
-
-        const btnSkipSave = document.getElementById('btn-skip-save');
-        if (btnSkipSave) btnSkipSave.addEventListener('click', () => this.hideVictoryModal());
-
-        const btnEventOk = document.getElementById('btn-event-ok');
-        if (btnEventOk) btnEventOk.addEventListener('click', () => this.hideEventModal());
-    }
-
-    showScreen(screenId) {
-        document.querySelectorAll('.screen').forEach(screen => {
-            screen.classList.remove('active');
+        document.getElementById('btn-save-score')?.addEventListener('click', () => {
+            this.saveScore();
+            document.getElementById('gameover-modal')?.classList.remove('active');
+            this.showScreen('main');
         });
 
-        const targetScreen = document.getElementById(screenId);
-        if (targetScreen) {
-            targetScreen.classList.add('active');
-        }
+        document.getElementById('btn-skip-save')?.addEventListener('click', () => {
+            document.getElementById('gameover-modal')?.classList.remove('active');
+            this.showScreen('main');
+        });
+
+        document.getElementById('btn-event-ok')?.addEventListener('click', () => {
+            document.getElementById('event-modal')?.classList.remove('active');
+            if (window.game) {
+                window.game.eventModalShowing = false;
+            }
+        });
     }
 
-    setDifficulty(difficulty) {
-        this.currentDifficulty = difficulty;
-        this.updateDifficultyDisplay();
-        this.saveSettings();
+    showScreen(screenName) {
+        Object.values(this.$screens).forEach(screen => {
+            screen?.classList.remove('active');
+        });
+        this.$screens[screenName]?.classList.add('active');
     }
 
     updateDifficultyDisplay() {
-        const display = document.getElementById('difficulty-display');
-        if (display) {
-            const difficulties = window.Minesweeper.DIFFICULTIES;
-            display.textContent = difficulties[this.currentDifficulty]?.name || '浅层矿洞';
-        }
-    }
-
-    startGame() {
-        this.showScreen('game-screen');
+        const difficulties = {
+            easy: { name: '浅层矿洞', icon: '🌿' },
+            medium: { name: '中层矿洞', icon: '🔥' },
+            hard: { name: '深层矿洞', icon: '💀' }
+        };
         
-        if (this.gameController) {
-            this.gameController.stopGame();
-        }
+        const config = difficulties[this.currentDifficulty] || difficulties.easy;
         
-        this.gameController = new window.Minesweeper.GameController(
-            this.currentDifficulty,
-            this
-        );
-    }
-
-    newGame() {
-        if (this.gameController) {
-            this.gameController.stopGame();
+        if (this.$difficultyDisplay) {
+            this.$difficultyDisplay.textContent = config.name;
         }
-        
-        this.gameController = new window.Minesweeper.GameController(
-            this.currentDifficulty,
-            this
-        );
-    }
-
-    returnToMenu() {
-        if (this.gameController) {
-            this.gameController.stopGame();
-            this.gameController = null;
+        if (this.$levelIcon) {
+            this.$levelIcon.textContent = config.icon;
         }
-        this.hideVictoryModal();
-        this.hideEventModal();
-        this.showScreen('main-menu');
-    }
-
-    showLeaderboard() {
-        this.showScreen('leaderboard-screen');
-        this.switchLeaderboardTab(this.currentDifficulty);
-    }
-
-    switchLeaderboardTab(difficulty) {
-        document.querySelectorAll('.tab-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.difficulty === difficulty);
-        });
-
-        const leaderboard = this.getLeaderboard(difficulty);
-        this.renderLeaderboard(leaderboard);
-    }
-
-    renderLeaderboard(leaderboard) {
-        const tbody = document.getElementById('leaderboard-body');
-        const noRecords = document.getElementById('no-records');
-        const table = document.getElementById('leaderboard-table');
-
-        if (!tbody || !noRecords || !table) return;
-
-        tbody.innerHTML = '';
-
-        if (leaderboard.length === 0) {
-            noRecords.classList.add('active');
-            table.style.display = 'none';
-        } else {
-            noRecords.classList.remove('active');
-            table.style.display = 'table';
-
-            leaderboard.forEach((record, index) => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td>${index + 1}</td>
-                    <td>${this.escapeHtml(record.name)}</td>
-                    <td>${record.time}</td>
-                `;
-                tbody.appendChild(tr);
-            });
+        if (this.$levelName) {
+            this.$levelName.textContent = config.name;
         }
-    }
-
-    getLeaderboard(difficulty) {
-        try {
-            const key = `minesweeper_leaderboard_${difficulty}`;
-            const data = localStorage.getItem(key);
-            return data ? JSON.parse(data) : [];
-        } catch (e) {
-            console.error('获取排行榜失败:', e);
-            return [];
-        }
-    }
-
-    addToLeaderboard(difficulty, name, time) {
-        try {
-            const leaderboard = this.getLeaderboard(difficulty);
-            const playerName = name.trim() || '匿名探险者';
-
-            leaderboard.push({
-                name: playerName,
-                time: time,
-                date: new Date().toISOString()
-            });
-
-            leaderboard.sort((a, b) => a.time - b.time);
-            const topTen = leaderboard.slice(0, 10);
-
-            const key = `minesweeper_leaderboard_${difficulty}`;
-            localStorage.setItem(key, JSON.stringify(topTen));
-        } catch (e) {
-            console.error('保存排行榜失败:', e);
-        }
-    }
-
-    saveScore() {
-        const playerNameInput = document.getElementById('player-name');
-        const playerName = playerNameInput ? playerNameInput.value : '';
-
-        if (this.gameController) {
-            const time = this.gameController.getFinalTime();
-            this.addToLeaderboard(this.currentDifficulty, playerName, time);
-        }
-
-        this.hideVictoryModal();
-    }
-
-    showVictoryModal(time) {
-        const modal = document.getElementById('victory-modal');
-        const finalTime = document.getElementById('final-time');
-        const playerNameInput = document.getElementById('player-name');
-
-        if (finalTime) finalTime.textContent = time;
-        if (playerNameInput) playerNameInput.value = '';
-        if (modal) modal.classList.add('active');
-    }
-
-    hideVictoryModal() {
-        const modal = document.getElementById('victory-modal');
-        if (modal) modal.classList.remove('active');
-    }
-
-    hideEventModal() {
-        const modal = document.getElementById('event-modal');
-        if (modal) modal.classList.remove('active');
     }
 
     setTheme(theme) {
         this.currentTheme = theme;
-        this.applyTheme(theme);
+        document.body.classList.remove('theme-dark', 'theme-eye-care');
         
-        document.querySelectorAll('.theme-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.theme === theme);
-        });
-
-        this.saveSettings();
-    }
-
-    applyTheme(theme) {
-        document.documentElement.setAttribute('data-theme', theme);
-        
-        document.querySelectorAll('.theme-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.theme === theme);
-        });
-    }
-
-    setSoundEnabled(enabled) {
-        this.soundEnabled = enabled;
-        this.saveSettings();
-    }
-
-    playSound(soundType) {
-        if (!this.soundEnabled) return;
-
-        try {
-            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            const oscillator = audioContext.createOscillator();
-            const gainNode = audioContext.createGain();
-
-            oscillator.connect(gainNode);
-            gainNode.connect(audioContext.destination);
-
-            switch (soundType) {
-                case 'click':
-                    oscillator.frequency.value = 800;
-                    oscillator.type = 'sine';
-                    gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
-                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
-                    oscillator.start(audioContext.currentTime);
-                    oscillator.stop(audioContext.currentTime + 0.1);
-                    break;
-                case 'flag':
-                    oscillator.frequency.value = 600;
-                    oscillator.type = 'triangle';
-                    gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
-                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
-                    oscillator.start(audioContext.currentTime);
-                    oscillator.stop(audioContext.currentTime + 0.15);
-                    break;
-                case 'win':
-                    oscillator.frequency.value = 523;
-                    oscillator.type = 'sine';
-                    gainNode.gain.setValueAtTime(0.15, audioContext.currentTime);
-                    
-                    setTimeout(() => {
-                        const osc2 = audioContext.createOscillator();
-                        osc2.connect(gainNode);
-                        osc2.frequency.value = 659;
-                        osc2.type = 'sine';
-                        osc2.start(audioContext.currentTime);
-                        osc2.stop(audioContext.currentTime + 0.2);
-                    }, 150);
-                    
-                    setTimeout(() => {
-                        const osc3 = audioContext.createOscillator();
-                        osc3.connect(gainNode);
-                        osc3.frequency.value = 784;
-                        osc3.type = 'sine';
-                        osc3.start(audioContext.currentTime);
-                        osc3.stop(audioContext.currentTime + 0.3);
-                    }, 300);
-                    
-                    oscillator.start(audioContext.currentTime);
-                    oscillator.stop(audioContext.currentTime + 0.15);
-                    break;
-                case 'lose':
-                    oscillator.frequency.value = 200;
-                    oscillator.type = 'sawtooth';
-                    gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
-                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
-                    oscillator.start(audioContext.currentTime);
-                    oscillator.stop(audioContext.currentTime + 0.5);
-                    break;
-            }
-        } catch (e) {
-            console.log('音频播放失败:', e);
+        if (theme === 'dark') {
+            document.body.classList.add('theme-dark');
+        } else if (theme === 'eye-care') {
+            document.body.classList.add('theme-eye-care');
         }
+        
+        this.saveSettings();
     }
 
     saveSettings() {
-        try {
-            const settings = {
-                difficulty: this.currentDifficulty,
-                theme: this.currentTheme,
-                soundEnabled: this.soundEnabled
-            };
-            localStorage.setItem('minesweeper_settings', JSON.stringify(settings));
-        } catch (e) {
-            console.error('保存设置失败:', e);
-        }
+        const settings = {
+            difficulty: this.currentDifficulty,
+            theme: this.currentTheme
+        };
+        localStorage.setItem('minerAdventureSettings', JSON.stringify(settings));
     }
 
     loadSettings() {
         try {
-            const data = localStorage.getItem('minesweeper_settings');
-            if (data) {
-                const settings = JSON.parse(data);
+            const saved = localStorage.getItem('minerAdventureSettings');
+            if (saved) {
+                const settings = JSON.parse(saved);
                 this.currentDifficulty = settings.difficulty || 'easy';
                 this.currentTheme = settings.theme || 'classic';
-                this.soundEnabled = settings.soundEnabled !== false;
+                
+                document.querySelectorAll('.theme-btn').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.theme === this.currentTheme);
+                });
+                
+                this.setTheme(this.currentTheme);
             }
         } catch (e) {
-            console.error('加载设置失败:', e);
+            console.error('Failed to load settings:', e);
         }
     }
 
-    escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
+    saveScore() {
+        if (!window.game) return;
+        
+        const name = this.$playerName?.value?.trim() || '匿名探险者';
+        const score = window.game.score;
+        const time = window.game.timer.getTime();
+        const difficulty = this.currentDifficulty;
+        
+        const entry = {
+            name: name,
+            score: score,
+            time: time,
+            date: new Date().toISOString()
+        };
+        
+        try {
+            const key = `minerLeaderboard_${difficulty}`;
+            let leaderboard = JSON.parse(localStorage.getItem(key) || '[]');
+            leaderboard.push(entry);
+            leaderboard.sort((a, b) => b.score - a.score);
+            leaderboard = leaderboard.slice(0, 10);
+            localStorage.setItem(key, JSON.stringify(leaderboard));
+        } catch (e) {
+            console.error('Failed to save score:', e);
+        }
+    }
+
+    loadLeaderboard(difficulty) {
+        try {
+            const key = `minerLeaderboard_${difficulty}`;
+            const leaderboard = JSON.parse(localStorage.getItem(key) || '[]');
+            const tbody = document.getElementById('leaderboard-body');
+            const noRecords = document.getElementById('no-records');
+            
+            if (leaderboard.length === 0) {
+                if (tbody) tbody.innerHTML = '';
+                if (noRecords) noRecords.style.display = 'block';
+                return;
+            }
+            
+            if (noRecords) noRecords.style.display = 'none';
+            
+            if (tbody) {
+                tbody.innerHTML = leaderboard.map((entry, index) => `
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td>${entry.name}</td>
+                        <td>${entry.score}</td>
+                        <td>${entry.time}</td>
+                    </tr>
+                `).join('');
+            }
+        } catch (e) {
+            console.error('Failed to load leaderboard:', e);
+        }
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    window.Minesweeper = window.Minesweeper || {};
-    window.Minesweeper.MenuManager = MenuManager;
-    
-    window.minesweeperMenu = new MenuManager();
+window.addEventListener('DOMContentLoaded', () => {
+    window.menu = new Menu();
 });
