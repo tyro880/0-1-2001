@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>扫雷游戏</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 主菜单界面 -->
+        <div id="main-menu" class="screen active">
+            <h1 class="game-title">扫雷游戏</h1>
+            <div class="menu-buttons">
+                <button id="btn-start" class="menu-btn">开始游戏</button>
+                <button id="btn-difficulty" class="menu-btn">选难度</button>
+                <button id="btn-leaderboard" class="menu-btn">排行榜</button>
+                <button id="btn-settings" class="menu-btn">设置</button>
+                <button id="btn-help" class="menu-btn">玩法说明</button>
+            </div>
+            <div class="current-difficulty">
+                当前难度：<span id="difficulty-display">初级</span>
+            </div>
+        </div>
+
+        <!-- 难度选择界面 -->
+        <div id="difficulty-screen" class="screen">
+            <h2>选择难度</h2>
+            <div class="difficulty-options">
+                <button class="difficulty-btn" data-difficulty="easy">
+                    <div class="diff-name">初级</div>
+                    <div class="diff-desc">9×9 网格，10 个地雷</div>
+                </button>
+                <button class="difficulty-btn" data-difficulty="medium">
+                    <div class="diff-name">中级</div>
+                    <div class="diff-desc">16×16 网格，40 个地雷</div>
+                </button>
+                <button class="difficulty-btn" data-difficulty="hard">
+                    <div class="diff-name">高级</div>
+                    <div class="diff-desc">16×30 网格，99 个地雷</div>
+                </button>
+            </div>
+            <button id="btn-back-from-diff" class="back-btn">返回</button>
+        </div>
+
+        <!-- 游戏界面 -->
+        <div id="game-screen" class="screen">
+            <div class="game-header">
+                <div class="mine-counter" id="mine-counter">000</div>
+                <button class="face-btn" id="face-btn">😊</button>
+                <div class="timer" id="timer">000</div>
+            </div>
+            <div class="board-container">
+                <div id="game-board" class="board"></div>
+            </div>
+            <div class="game-controls">
+                <button id="btn-back-to-menu" class="control-btn">返回主菜单</button>
+                <button id="btn-new-game" class="control-btn">新游戏</button>
+            </div>
+        </div>
+
+        <!-- 排行榜界面 -->
+        <div id="leaderboard-screen" class="screen">
+            <h2>排行榜</h2>
+            <div class="leaderboard-tabs">
+                <button class="tab-btn active" data-difficulty="easy">初级</button>
+                <button class="tab-btn" data-difficulty="medium">中级</button>
+                <button class="tab-btn" data-difficulty="hard">高级</button>
+            </div>
+            <div class="leaderboard-content">
+                <table id="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>排名</th>
+                            <th>玩家</th>
+                            <th>时间(秒)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body">
+                    </tbody>
+                </table>
+                <div id="no-records" class="no-records">暂无记录</div>
+            </div>
+            <button id="btn-back-from-leader" class="back-btn">返回</button>
+        </div>
+
+        <!-- 设置界面 -->
+        <div id="settings-screen" class="screen">
+            <h2>设置</h2>
+            <div class="settings-options">
+                <div class="setting-item">
+                    <label>音效</label>
+                    <div class="toggle-switch" id="sound-toggle">
+                        <input type="checkbox" id="sound-checkbox" checked>
+                        <label for="sound-checkbox"></label>
+                    </div>
+                </div>
+                <div class="setting-item">
+                    <label>主题</label>
+                    <div class="theme-options">
+                        <button class="theme-btn active" data-theme="classic">经典</button>
+                        <button class="theme-btn" data-theme="dark">暗色</button>
+                        <button class="theme-btn" data-theme="eye-care">护眼</button>
+                    </div>
+                </div>
+            </div>
+            <button id="btn-back-from-settings" class="back-btn">返回</button>
+        </div>
+
+        <!-- 玩法说明界面 -->
+        <div id="help-screen" class="screen">
+            <h2>玩法说明</h2>
+            <div class="help-content">
+                <h3>游戏规则</h3>
+                <p>扫雷游戏的目标是尽快揭开所有不包含地雷的方块。揭开一个地雷方块就会输掉游戏。</p>
+                
+                <h3>操作方式</h3>
+                <ul>
+                    <li><strong>左键点击</strong>：揭开方块</li>
+                    <li><strong>右键点击</strong>：标记/取消标记地雷（插旗）</li>
+                    <li><strong>中键点击</strong>：当已标记的旗帜数量等于当前数字时，快速揭开周围未标记的方块</li>
+                </ul>
+                
+                <h3>数字含义</h3>
+                <p>方块上的数字表示其周围 8 个相邻方块中包含的地雷数量。</p>
+                
+                <h3>胜利条件</h3>
+                <p>成功揭开所有非地雷方块即可获胜，用时越短越好！</p>
+            </div>
+            <button id="btn-back-from-help" class="back-btn">返回</button>
+        </div>
+
+        <!-- 胜利弹窗 -->
+        <div id="victory-modal" class="modal">
+            <div class="modal-content">
+                <h2>🎉 恭喜获胜！</h2>
+                <p>你的用时：<span id="final-time">0</span> 秒</p>
+                <div class="name-input">
+                    <label for="player-name">输入你的名字：</label>
+                    <input type="text" id="player-name" maxlength="10" placeholder="匿名玩家">
+                </div>
+                <div class="modal-buttons">
+                    <button id="btn-save-score" class="modal-btn primary">保存成绩</button>
+                    <button id="btn-skip-save" class="modal-btn">跳过</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/timer.js"></script>
+    <script src="js/board.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/menu.js"></script>
+</body>
+</html>
