@@ -29,6 +29,18 @@ class Game {
         };
         this.dugCount = 0;
         this.eventModalShowing = false;
+        this.$board = null;
+        this.$timer = null;
+        this.$score = null;
+        this.$lampCount = null;
+        this.$shieldCount = null;
+        this.$radarCount = null;
+        this.$shieldIndicator = null;
+        this.$minerPos = null;
+        this.$minerStatus = null;
+        this.$levelIcon = null;
+        this.$levelName = null;
+        
         this.initDOM();
         this.bindEvents();
     }
@@ -37,8 +49,6 @@ class Game {
         this.$board = document.getElementById('game-board');
         this.$timer = document.getElementById('timer');
         this.$score = document.getElementById('score');
-        this.$healthBar = document.getElementById('health-bar');
-        this.$eventText = document.getElementById('event-text');
         this.$lampCount = document.getElementById('lamp-count');
         this.$shieldCount = document.getElementById('shield-count');
         this.$radarCount = document.getElementById('radar-count');
@@ -50,13 +60,15 @@ class Game {
     }
 
     bindEvents() {
-        this.timer.onTick(() => {
-            this.updateTimerDisplay();
-        });
+        const self = this;
+        
+        this.timer.onTick = function(seconds) {
+            self.updateTimerDisplay();
+        };
 
-        document.addEventListener('keydown', (e) => {
-            if (this.state !== GAME_STATES.PLAYING) return;
-            if (this.eventModalShowing) return;
+        document.addEventListener('keydown', function(e) {
+            if (self.state !== GAME_STATES.PLAYING) return;
+            if (self.eventModalShowing) return;
             
             const key = e.key.toLowerCase();
             let moved = false;
@@ -64,28 +76,28 @@ class Game {
             switch (key) {
                 case 'w':
                 case 'arrowup':
-                    moved = this.moveMiner(-1, 0);
+                    moved = self.moveMiner(-1, 0);
                     break;
                 case 's':
                 case 'arrowdown':
-                    moved = this.moveMiner(1, 0);
+                    moved = self.moveMiner(1, 0);
                     break;
                 case 'a':
                 case 'arrowleft':
-                    moved = this.moveMiner(0, -1);
+                    moved = self.moveMiner(0, -1);
                     break;
                 case 'd':
                 case 'arrowright':
-                    moved = this.moveMiner(0, 1);
+                    moved = self.moveMiner(0, 1);
                     break;
                 case '1':
-                    this.useItem('lamp');
+                    self.useItem('lamp');
                     break;
                 case '2':
-                    this.useItem('shield');
+                    self.useItem('shield');
                     break;
                 case '3':
-                    this.useItem('radar');
+                    self.useItem('radar');
                     break;
             }
             
@@ -101,7 +113,8 @@ class Game {
         
         this.state = GAME_STATES.PLAYING;
         this.board.init(this.difficulty);
-        this.timer.reset();
+        this.timer = new Timer();
+        this.timer.onTick = () => { this.updateTimerDisplay(); };
         this.health = 3;
         this.score = 0;
         this.items = { lamp: 3, shield: 2, radar: 1 };
@@ -111,8 +124,13 @@ class Game {
         
         this.clearTimeouts();
         
-        this.$levelIcon.textContent = config.icon;
-        this.$levelName.textContent = config.name;
+        if (this.$levelIcon) {
+            this.$levelIcon.textContent = config.icon;
+        }
+        if (this.$levelName) {
+            this.$levelName.textContent = config.name;
+        }
+        
         this.updateAllDisplays();
         this.render();
         this.timer.start();
@@ -144,6 +162,11 @@ class Game {
         const newRow = this.board.minerRow + dr;
         const newCol = this.board.minerCol + dc;
         
+        if (newRow < 0 || newRow >= this.board.rows || newCol < 0 || newCol >= this.board.cols) {
+            this.setEventText('不能走出矿洞边界！');
+            return false;
+        }
+        
         const result = this.board.moveMiner(newRow, newCol);
         
         if (!result.success) {
@@ -167,7 +190,7 @@ class Game {
         const dc = col - this.board.minerCol;
         
         if (Math.abs(dr) + Math.abs(dc) !== 1) {
-            this.setEventText('只能移动到相邻格子');
+            this.setEventText('只能移动到相邻格子！');
             return;
         }
         
@@ -186,14 +209,14 @@ class Game {
                 this.inventory.gold++;
                 title = '🥇 发现金矿！';
                 text = '挖到了珍贵的金矿！获得 50 分！';
-                this.$minerStatus.textContent = '挖到金矿！';
+                if (this.$minerStatus) this.$minerStatus.textContent = '挖到金矿！';
                 break;
             case CELL_TYPE.IRON:
                 this.score += 20;
                 this.inventory.iron++;
                 title = '🥈 发现铁矿！';
                 text = '挖到了优质铁矿！获得 20 分！';
-                this.$minerStatus.textContent = '挖到铁矿！';
+                if (this.$minerStatus) this.$minerStatus.textContent = '挖到铁矿！';
                 break;
             case CELL_TYPE.TRAP:
                 this.inventory.trap++;
@@ -202,16 +225,16 @@ class Game {
                     this.hasShieldActive = false;
                     title = '🛡️ 护盾抵消！';
                     text = '触发了陷阱！幸好护盾保护了你！';
-                    this.$minerStatus.textContent = '护盾抵消！';
+                    if (this.$minerStatus) this.$minerStatus.textContent = '护盾抵消！';
                 } else {
                     this.health--;
                     title = '⚠️ 触发陷阱！';
                     text = '踩到陷阱了！生命值 -1！';
-                    this.$minerStatus.textContent = '触发陷阱！';
+                    if (this.$minerStatus) this.$minerStatus.textContent = '触发陷阱！';
                 }
                 break;
             case CELL_TYPE.EMPTY:
-                this.$minerStatus.textContent = '继续探索...';
+                if (this.$minerStatus) this.$minerStatus.textContent = '继续探索...';
                 return;
         }
         
@@ -222,8 +245,9 @@ class Game {
         }
         
         if (isTrap && !this.hasShieldActive && this.health <= 0) {
-            setTimeout(() => {
-                this.gameOver();
+            const self = this;
+            setTimeout(function() {
+                self.gameOver();
             }, 500);
         }
     }
@@ -252,7 +276,9 @@ class Game {
                 }
                 this.items.shield--;
                 this.hasShieldActive = true;
-                this.$shieldIndicator.classList.add('active');
+                if (this.$shieldIndicator) {
+                    this.$shieldIndicator.classList.add('active');
+                }
                 this.setEventText('🛡️ 护盾已激活，可抵挡下一次陷阱伤害！');
                 break;
             case 'radar':
@@ -282,11 +308,12 @@ class Game {
         this.setEventText('🔦 探照灯照亮周围 8 格，持续 5 秒！');
         this.render();
         
-        this.lampTimeout = setTimeout(() => {
-            this.board.restoreLampCells(this.lampCells);
-            this.lampCells = [];
-            this.render();
-            this.setEventText('探照灯效果结束');
+        const self = this;
+        this.lampTimeout = setTimeout(function() {
+            self.board.restoreLampCells(self.lampCells);
+            self.lampCells = [];
+            self.render();
+            self.setEventText('探照灯效果结束');
         }, 5000);
     }
 
@@ -301,14 +328,15 @@ class Game {
         
         this.radarCells = this.board.highlightAllTraps();
         const trapCount = this.radarCells.length;
-        this.setEventText(`📡 雷达扫描完成！发现 ${trapCount} 个隐藏陷阱，持续 3 秒！`);
+        this.setEventText('📡 雷达扫描完成！发现 ' + trapCount + ' 个隐藏陷阱，持续 3 秒！');
         this.render();
         
-        this.radarTimeout = setTimeout(() => {
-            this.board.restoreRadarCells(this.radarCells);
-            this.radarCells = [];
-            this.render();
-            this.setEventText('雷达效果结束');
+        const self = this;
+        this.radarTimeout = setTimeout(function() {
+            self.board.restoreRadarCells(self.radarCells);
+            self.radarCells = [];
+            self.render();
+            self.setEventText('雷达效果结束');
         }, 3000);
     }
 
@@ -318,23 +346,24 @@ class Game {
         const textEl = document.getElementById('event-modal-text');
         const okBtn = document.getElementById('btn-event-ok');
         
-        titleEl.textContent = title;
-        textEl.textContent = text;
-        modal.classList.add('active');
+        if (titleEl) titleEl.textContent = title;
+        if (textEl) textEl.textContent = text;
+        if (modal) modal.classList.add('active');
         this.eventModalShowing = true;
         
-        const closeModal = () => {
-            modal.classList.remove('active');
-            this.eventModalShowing = false;
-            okBtn.removeEventListener('click', closeModal);
+        const self = this;
+        const closeModal = function() {
+            if (modal) modal.classList.remove('active');
+            self.eventModalShowing = false;
+            if (okBtn) okBtn.removeEventListener('click', closeModal);
         };
         
-        okBtn.addEventListener('click', closeModal);
+        if (okBtn) okBtn.addEventListener('click', closeModal);
     }
 
     gameOver() {
         this.state = GAME_STATES.GAMEOVER;
-        this.timer.stop();
+        this.timer.pause();
         this.clearTimeouts();
         
         this.showGameOverModal();
@@ -348,42 +377,44 @@ class Game {
         const inventoryList = document.getElementById('inventory-list');
         const playAgainBtn = document.getElementById('btn-play-again');
         
-        finalScore.textContent = this.score;
-        finalTime.textContent = `${this.timer.getTime()} 秒`;
-        finalDug.textContent = this.dugCount;
+        if (finalScore) finalScore.textContent = this.score;
+        if (finalTime) finalTime.textContent = this.timer.getTime() + ' 秒';
+        if (finalDug) finalDug.textContent = this.dugCount;
         
         let inventoryHTML = '';
         if (this.inventory.gold > 0) {
-            inventoryHTML += `<div class="inv-item"><span class="inv-icon">🥇</span><span>金矿 ×${this.inventory.gold}</span></div>`;
+            inventoryHTML += '<div class="inv-item"><span class="inv-icon">🥇</span><span>金矿 ×' + this.inventory.gold + '</span></div>';
         }
         if (this.inventory.iron > 0) {
-            inventoryHTML += `<div class="inv-item"><span class="inv-icon">🥈</span><span>铁矿 ×${this.inventory.iron}</span></div>`;
+            inventoryHTML += '<div class="inv-item"><span class="inv-icon">🥈</span><span>铁矿 ×' + this.inventory.iron + '</span></div>';
         }
         if (this.inventory.trap > 0) {
-            inventoryHTML += `<div class="inv-item"><span class="inv-icon">⚠️</span><span>陷阱 ×${this.inventory.trap}</span></div>`;
+            inventoryHTML += '<div class="inv-item"><span class="inv-icon">⚠️</span><span>陷阱 ×' + this.inventory.trap + '</span></div>';
         }
         if (inventoryHTML === '') {
             inventoryHTML = '<div class="inv-empty">这次运气不太好...</div>';
         }
-        inventoryList.innerHTML = inventoryHTML;
+        if (inventoryList) inventoryList.innerHTML = inventoryHTML;
         
-        modal.classList.add('active');
+        if (modal) modal.classList.add('active');
         
-        const handlePlayAgain = () => {
-            modal.classList.remove('active');
-            playAgainBtn.removeEventListener('click', handlePlayAgain);
-            this.newGame(this.difficulty);
+        const self = this;
+        const handlePlayAgain = function() {
+            if (modal) modal.classList.remove('active');
+            if (playAgainBtn) playAgainBtn.removeEventListener('click', handlePlayAgain);
+            self.newGame(self.difficulty);
         };
         
-        playAgainBtn.addEventListener('click', handlePlayAgain);
+        if (playAgainBtn) playAgainBtn.addEventListener('click', handlePlayAgain);
     }
 
     setEventText(text) {
-        if (this.$eventText) {
-            this.$eventText.textContent = text;
-            this.$eventText.classList.add('flash');
-            setTimeout(() => {
-                this.$eventText.classList.remove('flash');
+        const $eventText = document.getElementById('event-text');
+        if ($eventText) {
+            $eventText.textContent = text;
+            $eventText.classList.add('flash');
+            setTimeout(function() {
+                $eventText.classList.remove('flash');
             }, 1000);
         }
     }
@@ -411,7 +442,7 @@ class Game {
 
     updateHealthDisplay() {
         for (let i = 1; i <= 3; i++) {
-            const segment = document.getElementById(`health-${i}`);
+            const segment = document.getElementById('health-' + i);
             if (segment) {
                 if (i <= this.health) {
                     segment.classList.add('active');
@@ -424,13 +455,13 @@ class Game {
 
     updateItemDisplay() {
         if (this.$lampCount) {
-            this.$lampCount.textContent = `×${this.items.lamp}`;
+            this.$lampCount.textContent = '×' + this.items.lamp;
         }
         if (this.$shieldCount) {
-            this.$shieldCount.textContent = `×${this.items.shield}`;
+            this.$shieldCount.textContent = '×' + this.items.shield;
         }
         if (this.$radarCount) {
-            this.$radarCount.textContent = `×${this.items.radar}`;
+            this.$radarCount.textContent = '×' + this.items.radar;
         }
         
         const lampSlot = document.getElementById('item-lamp');
@@ -454,7 +485,7 @@ class Game {
 
     updateMinerDisplay() {
         if (this.$minerPos) {
-            this.$minerPos.textContent = `位置: (${this.board.minerRow}, ${this.board.minerCol})`;
+            this.$minerPos.textContent = '位置: (' + this.board.minerRow + ', ' + this.board.minerCol + ')';
         }
     }
 
@@ -462,11 +493,15 @@ class Game {
         if (!this.$board) return;
         
         const config = DIFFICULTIES[this.difficulty];
-        const cellSize = Math.min(40, Math.floor(520 / Math.max(config.rows, config.cols)));
+        const cellSize = Math.min(45, Math.floor(550 / Math.max(config.rows, config.cols)));
         
         this.$board.innerHTML = '';
-        this.$board.style.gridTemplateColumns = `repeat(${this.board.cols}, ${cellSize}px)`;
-        this.$board.style.gridTemplateRows = `repeat(${this.board.rows}, ${cellSize}px)`;
+        this.$board.style.display = 'grid';
+        this.$board.style.gridTemplateColumns = 'repeat(' + this.board.cols + ', ' + cellSize + 'px)';
+        this.$board.style.gridTemplateRows = 'repeat(' + this.board.rows + ', ' + cellSize + 'px)';
+        this.$board.style.gap = '2px';
+        this.$board.style.width = 'auto';
+        this.$board.style.height = 'auto';
         
         for (let r = 0; r < this.board.rows; r++) {
             for (let c = 0; c < this.board.cols; c++) {
@@ -475,9 +510,14 @@ class Game {
                 $cell.className = 'cell';
                 $cell.dataset.row = r;
                 $cell.dataset.col = c;
-                $cell.style.width = `${cellSize}px`;
-                $cell.style.height = `${cellSize}px`;
-                $cell.style.fontSize = `${Math.max(12, cellSize * 0.5)}px`;
+                $cell.style.width = cellSize + 'px';
+                $cell.style.height = cellSize + 'px';
+                $cell.style.minWidth = cellSize + 'px';
+                $cell.style.minHeight = cellSize + 'px';
+                $cell.style.fontSize = Math.max(14, cellSize * 0.5) + 'px';
+                $cell.style.display = 'flex';
+                $cell.style.alignItems = 'center';
+                $cell.style.justifyContent = 'center';
                 
                 const isMinerHere = (r === this.board.minerRow && c === this.board.minerCol);
                 
@@ -512,10 +552,13 @@ class Game {
                     $cell.innerHTML = '<span class="miner-icon">🧑‍🌾</span>';
                 }
                 
-                $cell.addEventListener('click', () => {
-                    if (this.state !== GAME_STATES.PLAYING) return;
-                    if (this.eventModalShowing) return;
-                    this.moveToCell(r, c);
+                const row = r;
+                const col = c;
+                const self = this;
+                $cell.addEventListener('click', function() {
+                    if (self.state !== GAME_STATES.PLAYING) return;
+                    if (self.eventModalShowing) return;
+                    self.moveToCell(row, col);
                 });
                 
                 this.$board.appendChild($cell);
@@ -524,6 +567,6 @@ class Game {
     }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', function() {
     window.game = new Game();
 });

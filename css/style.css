@@ -322,17 +322,22 @@ body {
 
 /* 游戏主体区域 */
 .game-main-area {
-    display: flex;
+    display: flex !important;
+    flex-direction: row !important;
     gap: 20px;
     min-height: 500px;
+    width: 100%;
 }
 
 /* 侧边栏 */
 .game-sidebar {
     width: 220px;
+    min-width: 220px;
+    max-width: 220px;
     display: flex;
     flex-direction: column;
     gap: 15px;
+    flex-shrink: 0;
 }
 
 .health-panel,
@@ -495,10 +500,13 @@ body {
 /* 中央游戏区域 */
 .game-center {
     flex: 1;
-    display: flex;
-    flex-direction: column;
+    display: flex !important;
+    flex-direction: column !important;
     align-items: center;
+    justify-content: flex-start;
     gap: 15px;
+    min-width: 0;
+    overflow: visible;
 }
 
 .miner-display {
@@ -509,10 +517,12 @@ body {
     background: var(--bg-tertiary);
     border-radius: 25px;
     border: 1px solid var(--border-color);
+    position: static !important;
 }
 
-.miner-icon {
+.miner-display .miner-icon {
     font-size: 1.5rem;
+    position: static !important;
 }
 
 .miner-status {
@@ -523,28 +533,36 @@ body {
 .board-container {
     display: flex;
     justify-content: center;
-    align-items: center;
-    flex: 1;
+    align-items: flex-start;
+    padding: 20px;
+    min-height: 450px;
+    width: 100%;
 }
 
 .board {
-    display: grid;
-    gap: 1px;
+    display: grid !important;
+    gap: 2px;
     background: var(--border-color);
-    padding: 3px;
+    padding: 6px;
     border-radius: 8px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+    width: auto !important;
+    height: auto !important;
 }
 
 /* 格子样式 */
 .cell {
-    display: flex;
+    display: flex !important;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     transition: all 0.2s ease;
     user-select: none;
     border-radius: 3px;
+    min-width: 35px;
+    min-height: 35px;
+    width: auto;
+    height: auto;
 }
 
 .cell.hidden {
@@ -621,9 +639,19 @@ body {
     50% { box-shadow: 0 0 25px rgba(59, 130, 246, 0.9); }
 }
 
+.cell.miner {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    position: relative !important;
+}
+
 .cell.miner .miner-icon {
     font-size: 1.2em;
     animation: minerBounce 0.5s ease-in-out infinite;
+    position: static !important;
+    transform: none !important;
+    display: inline !important;
 }
 
 @keyframes minerBounce {
@@ -1074,23 +1102,33 @@ body {
     font-weight: bold;
 }
 
-/* 响应式 */
-@media (max-width: 1024px) {
+/* 响应式 - 始终保持水平布局 */
+@media (max-width: 1200px) {
     .game-main-area {
-        flex-direction: column;
+        flex-direction: row !important;
     }
     
     .game-sidebar {
-        width: 100%;
-        flex-direction: row;
-        flex-wrap: wrap;
+        width: 200px;
+        min-width: 200px;
+        max-width: 200px;
+    }
+}
+
+@media (max-width: 800px) {
+    .game-main-area {
+        flex-direction: row !important;
     }
     
-    .health-panel,
-    .items-panel,
-    .miner-panel {
-        flex: 1;
-        min-width: 200px;
+    .game-sidebar {
+        width: 180px;
+        min-width: 180px;
+        max-width: 180px;
+    }
+    
+    .cell {
+        min-width: 30px;
+        min-height: 30px;
     }
 }
 
