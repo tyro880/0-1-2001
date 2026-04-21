@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地下矿洞探险 - Mine Adventure</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 主菜单界面 -->
+        <div id="main-menu" class="screen active">
+            <div class="menu-bg-decoration"></div>
+            <h1 class="game-title">⛏️ 地下矿洞探险</h1>
+            <p class="game-subtitle">Mine Adventure</p>
+            <div class="menu-buttons">
+                <button id="btn-start" class="menu-btn">🚀 开始探险</button>
+                <button id="btn-difficulty" class="menu-btn">⛰️ 选择矿层</button>
+                <button id="btn-leaderboard" class="menu-btn">🏆 探险记录</button>
+                <button id="btn-settings" class="menu-btn">⚙️ 探险设置</button>
+                <button id="btn-help" class="menu-btn">📖 探险指南</button>
+            </div>
+            <div class="current-difficulty">
+                当前矿层：<span id="difficulty-display">浅层矿洞</span>
+            </div>
+        </div>
+
+        <!-- 难度选择界面 -->
+        <div id="difficulty-screen" class="screen">
+            <h2>⛏️ 选择矿层深度</h2>
+            <div class="difficulty-options">
+                <button class="difficulty-btn" data-difficulty="easy">
+                    <div class="diff-icon">🌿</div>
+                    <div class="diff-name">浅层矿洞</div>
+                    <div class="diff-desc">9×9 网格 | 矿石丰富，陷阱较少</div>
+                    <div class="diff-hint">适合新手探险者</div>
+                </button>
+                <button class="difficulty-btn" data-difficulty="medium">
+                    <div class="diff-icon">🔥</div>
+                    <div class="diff-name">中层矿洞</div>
+                    <div class="diff-desc">12×12 网格 | 矿石更多，陷阱更多</div>
+                    <div class="diff-hint">有一定挑战性</div>
+                </button>
+                <button class="difficulty-btn" data-difficulty="hard">
+                    <div class="diff-icon">💀</div>
+                    <div class="diff-name">深层矿洞</div>
+                    <div class="diff-desc">16×16 网格 | 矿石最丰富，陷阱密布</div>
+                    <div class="diff-hint">真正的挑战</div>
+                </button>
+            </div>
+            <button id="btn-back-from-diff" class="back-btn">← 返回</button>
+        </div>
+
+        <!-- 游戏界面 -->
+        <div id="game-screen" class="screen">
+            <!-- 顶部状态栏 -->
+            <div class="game-top-bar">
+                <div class="level-info">
+                    <span class="level-icon" id="level-icon">🌿</span>
+                    <span class="level-name" id="level-name">浅层矿洞</span>
+                </div>
+                <div class="event-display">
+                    <div class="event-text" id="event-text">使用 WASD 或点击相邻格子移动矿工</div>
+                </div>
+                <div class="game-stats">
+                    <div class="stat-item">
+                        <span class="stat-icon">⏱️</span>
+                        <span class="stat-value" id="timer">000</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-icon">💰</span>
+                        <span class="stat-value" id="score">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 游戏主体区域 -->
+            <div class="game-main-area">
+                <!-- 左侧道具栏和血条 -->
+                <div class="game-sidebar">
+                    <!-- 血条区域 -->
+                    <div class="health-panel">
+                        <h3 class="panel-title">❤️ 生命值</h3>
+                        <div class="health-bar" id="health-bar">
+                            <div class="health-segment active" id="health-1"></div>
+                            <div class="health-segment active" id="health-2"></div>
+                            <div class="health-segment active" id="health-3"></div>
+                        </div>
+                        <div class="shield-indicator" id="shield-indicator">
+                            <span class="shield-icon">🛡️</span>
+                            <span class="shield-text">护盾激活中</span>
+                        </div>
+                    </div>
+
+                    <!-- 道具栏区域 -->
+                    <div class="items-panel">
+                        <h3 class="panel-title">🎒 道具栏</h3>
+                        <div class="items-list">
+                            <div class="item-slot" id="item-lamp" data-item="lamp">
+                                <div class="item-icon">🔦</div>
+                                <div class="item-info">
+                                    <div class="item-name">探照灯</div>
+                                    <div class="item-count" id="lamp-count">×3</div>
+                                </div>
+                                <div class="item-hint">按 1 使用</div>
+                            </div>
+                            <div class="item-slot" id="item-shield" data-item="shield">
+                                <div class="item-icon">🛡️</div>
+                                <div class="item-info">
+                                    <div class="item-name">护盾</div>
+                                    <div class="item-count" id="shield-count">×2</div>
+                                </div>
+                                <div class="item-hint">按 2 使用</div>
+                            </div>
+                            <div class="item-slot" id="item-radar" data-item="radar">
+                                <div class="item-icon">📡</div>
+                                <div class="item-info">
+                                    <div class="item-name">雷达</div>
+                                    <div class="item-count" id="radar-count">×1</div>
+                                </div>
+                                <div class="item-hint">按 3 使用</div>
+                            </div>
+                        </div>
+                        <div class="items-hint">
+                            键盘 1/2/3 使用道具
+                        </div>
+                    </div>
+
+                    <!-- 矿工位置显示 -->
+                    <div class="miner-panel">
+                        <h3 class="panel-title">🧑‍🌾 矿工位置</h3>
+                        <div class="miner-info">
+                            <span id="miner-pos">位置: (0, 0)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 中央游戏区域 -->
+                <div class="game-center">
+                    <div class="miner-display">
+                        <span class="miner-icon">🧑‍🌾</span>
+                        <span class="miner-status" id="miner-status">准备挖矿</span>
+                    </div>
+                    <div class="board-container">
+                        <div id="game-board" class="board"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部控制按钮 -->
+            <div class="game-controls">
+                <button id="btn-back-to-menu" class="control-btn">🏠 返回营地</button>
+                <button id="btn-new-game" class="control-btn">🔄 重新探险</button>
+            </div>
+        </div>
+
+        <!-- 排行榜界面 -->
+        <div id="leaderboard-screen" class="screen">
+            <h2>🏆 探险记录</h2>
+            <div class="leaderboard-tabs">
+                <button class="tab-btn active" data-difficulty="easy">🌿 浅层</button>
+                <button class="tab-btn" data-difficulty="medium">🔥 中层</button>
+                <button class="tab-btn" data-difficulty="hard">💀 深层</button>
+            </div>
+            <div class="leaderboard-content">
+                <table id="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>排名</th>
+                            <th>探险者</th>
+                            <th>得分</th>
+                            <th>用时(秒)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body">
+                    </tbody>
+                </table>
+                <div id="no-records" class="no-records">暂无探险记录</div>
+            </div>
+            <button id="btn-back-from-leader" class="back-btn">← 返回</button>
+        </div>
+
+        <!-- 设置界面 -->
+        <div id="settings-screen" class="screen">
+            <h2>⚙️ 探险设置</h2>
+            <div class="settings-options">
+                <div class="setting-item">
+                    <label>🔊 音效</label>
+                    <div class="toggle-switch" id="sound-toggle">
+                        <input type="checkbox" id="sound-checkbox" checked>
+                        <label for="sound-checkbox"></label>
+                    </div>
+                </div>
+                <div class="setting-item">
+                    <label>🎨 主题</label>
+                    <div class="theme-options">
+                        <button class="theme-btn active" data-theme="classic">🏔️ 矿洞</button>
+                        <button class="theme-btn" data-theme="dark">🌑 暗夜</button>
+                        <button class="theme-btn" data-theme="eye-care">🌿 护眼</button>
+                    </div>
+                </div>
+            </div>
+            <button id="btn-back-from-settings" class="back-btn">← 返回</button>
+        </div>
+
+        <!-- 玩法说明界面 -->
+        <div id="help-screen" class="screen">
+            <h2>📖 探险指南</h2>
+            <div class="help-content">
+                <h3>🎯 探险目标</h3>
+                <p>控制矿工在危险的矿洞中探索，挖掘矿石获取分数，避开陷阱，收集尽可能多的宝藏！</p>
+                
+                <h3>🎮 操作方式</h3>
+                <ul>
+                    <li><strong>WASD 键</strong>：控制矿工上下左右移动</li>
+                    <li><strong>方向键</strong>：同上，也可控制移动</li>
+                    <li><strong>点击相邻格子</strong>：移动到该位置</li>
+                    <li><strong>数字键 1</strong>：使用探照灯</li>
+                    <li><strong>数字键 2</strong>：使用护盾</li>
+                    <li><strong>数字键 3</strong>：使用雷达</li>
+                </ul>
+                
+                <h3>💎 矿石类型</h3>
+                <ul>
+                    <li><strong>🥇 金矿</strong>：+50 分</li>
+                    <li><strong>🥈 铁矿</strong>：+20 分</li>
+                    <li><strong>⚠️ 陷阱</strong>：-1 生命值</li>
+                    <li><strong>空地</strong>：0 分（安全通过）</li>
+                </ul>
+
+                <h3>🎒 道具说明</h3>
+                <ul>
+                    <li><strong>🔦 探照灯</strong>：照亮周围 8 格，持续 5 秒显示内容</li>
+                    <li><strong>🛡️ 护盾</strong>：抵消下一次陷阱伤害</li>
+                    <li><strong>📡 雷达</strong>：高亮全图所有陷阱位置，持续 3 秒</li>
+                </ul>
+                
+                <h3>❌ 游戏结束</h3>
+                <p>生命值耗尽时探险失败。游戏结束后将显示你的总得分和挖到的矿石清单！</p>
+            </div>
+            <button id="btn-back-from-help" class="back-btn">← 返回</button>
+        </div>
+
+        <!-- 游戏结束弹窗 -->
+        <div id="gameover-modal" class="modal">
+            <div class="modal-content gameover-content">
+                <h2>💀 探险结束</h2>
+                <div class="final-score">
+                    <div class="score-label">总得分</div>
+                    <div class="score-value" id="final-score">0</div>
+                </div>
+                <div class="inventory-display">
+                    <h3>📦 本次收获</h3>
+                    <div class="inventory-list" id="inventory-list">
+                    </div>
+                </div>
+                <div class="gameover-stats">
+                    <div class="stat-row">
+                        <span>用时：</span>
+                        <span id="final-time">0 秒</span>
+                    </div>
+                    <div class="stat-row">
+                        <span>挖掘格子：</span>
+                        <span id="final-dug">0</span>
+                    </div>
+                </div>
+                <div class="name-input">
+                    <label for="player-name">记录你的名字：</label>
+                    <input type="text" id="player-name" maxlength="10" placeholder="匿名探险者">
+                </div>
+                <div class="modal-buttons">
+                    <button id="btn-save-score" class="modal-btn primary">保存记录</button>
+                    <button id="btn-play-again" class="modal-btn">再来一次</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 事件弹窗 -->
+        <div id="event-modal" class="modal">
+            <div class="modal-content">
+                <h2 id="event-modal-title">发现！</h2>
+                <p id="event-modal-text">你挖到了什么...</p>
+                <div class="modal-buttons">
+                    <button id="btn-event-ok" class="modal-btn primary">继续探险</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 出口弹窗 -->
+        <div id="exit-modal" class="modal">
+            <div class="modal-content exit-content">
+                <h2 id="exit-modal-title">🚪 发现出口！</h2>
+                <p id="exit-modal-text">进入下一层矿洞？</p>
+                <div class="modal-buttons">
+                    <button id="btn-exit-next" class="modal-btn primary">进入下一层</button>
+                    <button id="btn-exit-cancel" class="modal-btn">继续探索</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 胜利弹窗 -->
+        <div id="victory-modal" class="modal">
+            <div class="modal-content victory-content">
+                <h2>🎉 恭喜通关！</h2>
+                <p>你成功探索了所有矿洞！</p>
+                <div class="final-score">
+                    <div class="score-label">总得分</div>
+                    <div class="score-value" id="victory-score">0</div>
+                </div>
+                <div class="gameover-stats">
+                    <div class="stat-row">
+                        <span>总用时：</span>
+                        <span id="victory-time">0 秒</span>
+                    </div>
+                </div>
+                <div class="modal-buttons">
+                    <button id="btn-victory-again" class="modal-btn primary">再玩一次</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/timer.js"></script>
+    <script src="js/board.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/menu.js"></script>
+</body>
+</html>
