@@ -83,45 +83,66 @@ class Board {
     }
 
     /**
-     * 放置地雷（排除首次点击位置及其周围）
-     * @param {number} excludeRow - 排除的行
-     * @param {number} excludeCol - 排除的列
+     * 放置地雷（确保首次点击能展开大片空白区）
+     * @param {number} firstClickRow - 首次点击的行
+     * @param {number} firstClickCol - 首次点击的列
      */
-    placeMines(excludeRow, excludeCol) {
+    placeMines(firstClickRow, firstClickCol) {
         if (this.minesPlaced) return;
 
-        const excludePositions = new Set();
-        
-        for (let dr = -1; dr <= 1; dr++) {
-            for (let dc = -1; dc <= 1; dc++) {
-                const newRow = excludeRow + dr;
-                const newCol = excludeCol + dc;
-                if (this.isValidPosition(newRow, newCol)) {
-                    excludePositions.add(`${newRow},${newCol}`);
+        let attempts = 0;
+        const maxAttempts = 100;
+
+        while (attempts < maxAttempts) {
+            for (let row = 0; row < this.rows; row++) {
+                for (let col = 0; col < this.cols; col++) {
+                    this.grid[row][col].isMine = false;
+                    this.grid[row][col].adjacentMines = 0;
                 }
             }
-        }
 
-        const availablePositions = [];
-        for (let row = 0; row < this.rows; row++) {
-            for (let col = 0; col < this.cols; col++) {
-                if (!excludePositions.has(`${row},${col}`)) {
-                    availablePositions.push({ row, col });
+            const safeZonePositions = new Set();
+            
+            const safeRadius = 2;
+            for (let dr = -safeRadius; dr <= safeRadius; dr++) {
+                for (let dc = -safeRadius; dc <= safeRadius; dc++) {
+                    const newRow = firstClickRow + dr;
+                    const newCol = firstClickCol + dc;
+                    if (this.isValidPosition(newRow, newCol)) {
+                        safeZonePositions.add(`${newRow},${newCol}`);
+                    }
                 }
             }
+
+            const availablePositions = [];
+            for (let row = 0; row < this.rows; row++) {
+                for (let col = 0; col < this.cols; col++) {
+                    if (!safeZonePositions.has(`${row},${col}`)) {
+                        availablePositions.push({ row, col });
+                    }
+                }
+            }
+
+            for (let i = availablePositions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [availablePositions[i], availablePositions[j]] = [availablePositions[j], availablePositions[i]];
+            }
+
+            for (let i = 0; i < this.mines && i < availablePositions.length; i++) {
+                const { row, col } = availablePositions[i];
+                this.grid[row][col].isMine = true;
+            }
+
+            this.calculateAdjacentMines();
+
+            if (this.grid[firstClickRow][firstClickCol].adjacentMines === 0) {
+                this.minesPlaced = true;
+                return;
+            }
+
+            attempts++;
         }
 
-        for (let i = availablePositions.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [availablePositions[i], availablePositions[j]] = [availablePositions[j], availablePositions[i]];
-        }
-
-        for (let i = 0; i < this.mines && i < availablePositions.length; i++) {
-            const { row, col } = availablePositions[i];
-            this.grid[row][col].isMine = true;
-        }
-
-        this.calculateAdjacentMines();
         this.minesPlaced = true;
     }
 
